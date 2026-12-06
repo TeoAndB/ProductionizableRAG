@@ -4,7 +4,10 @@ Goal: read the documents in `knowledge_docs`, chunk and vectorize them, and load
 PostgreSQL + pgvector database. The pipeline runs **once, locally**, and its output feeds the
 [Core AI Service](core_ai_service_icm_plan.md).
 
-Status: plan only, nothing implemented. Governance and decisions: [project_governance.md](../project_governance.md).
+Status: implemented on branch `ingestion-run` (2026-12-06); complete: all 6 checks pass, stages 03 and 06 signed by
+the tech lead on 2026-12-06. Run record:
+`knowledge-assistant/RUN_SUMMARY.md`. Governance and decisions: [project_governance.md](../project_governance.md).
+Deviation: `project_governance.md` stays at the repo root (D14), so section 1's "moved here" line is superseded.
 
 > **Run this pipeline first.** Its stage 01 brings up the shared infrastructure (PostgreSQL, Ollama,
 > LiteLLM proxy) that the Core AI Service also uses.
@@ -170,14 +173,17 @@ Flow in one line: **bring up the stores → lay down the schema → decide what 
 
 ```bash
 cd knowledge-assistant
-docker compose -f infra/compose.yml up -d postgres ollama ollama-init litellm
+docker compose -f infra/compose.yml -f infra/compose.gpu.yml --env-file .env up -d   # GPU host; drop the gpu file on CPU
 poetry install
 poetry run ingest parse --manifest data/manifest.yaml --out pipelines/ingestion/stages/04_parse-chunk/output/chunks.jsonl
 poetry run ingest load  --chunks   pipelines/ingestion/stages/04_parse-chunk/output/chunks.jsonl
 ```
 
+`--env-file .env` is required: compose otherwise looks for `.env` next to the compose file, in `infra/`.
+To only inspect the data, `postgres` alone is enough (`... up -d postgres`).
+
 The data persists in the `postgres_data` Docker volume. To re-ingest from scratch, run
-`docker compose down -v` followed by the commands above.
+`docker compose -f infra/compose.yml --env-file .env down -v` (this project's volumes only) followed by the commands above.
 
 ## 5. What's borrowed from `production-agentic-rag-course`
 

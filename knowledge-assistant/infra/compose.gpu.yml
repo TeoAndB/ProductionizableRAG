@@ -1,0 +1,18 @@
+# GPU override (GPU host profile only, see _shared/models.md). Needs the NVIDIA Container Toolkit.
+#   docker compose -f infra/compose.yml -f infra/compose.gpu.yml --env-file .env up -d
+# Active since 2026-12-06 evening (GPU profile, decision D24; the ingestion run itself used CPU, D12).
+# Memory settings (D19, measured on the RTX 3050 4 GB): flash attention + 8-bit KV cache let qwen3:4b sit
+# fully on the GPU, and 2 loaded models keep the embedder next to the chat model (no reload per request).
+services:
+  ollama:
+    environment:
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: "q8_0"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

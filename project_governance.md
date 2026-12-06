@@ -4,8 +4,8 @@ Living document. It is updated every time the technical lead gives a new instruc
 project governance is shown through agentic coding with ICM (Interpretable Context Methodology).
 
 - Owner: Technical Lead / AI-ML Engineer
-- Last updated: 2026-12-05
-- Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md)
+- Last updated: 2026-12-06
+- Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md) · [Deployment options](plans/deployment_options.md)
 
 ---
 
@@ -16,6 +16,17 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Sign-offs: stage 03 labels fine, stage 04 spot-check fine, stage 06 golden set fine. Record the golden questions in this file. | Stage 03/04/06 `check.md` signed; sections 10, 11, 12 |
+| 2026-12-06 | Accept D19 (licence-clean chat models). | D19, `_shared/models.md`, core plan section 3, `.env(.example)` |
+| 2026-12-06 | Fix Docker updates (repository disabled since the Ubuntu 20.04 → 24.04 upgrade); install the latest version (29.10). | D25, `_shared/stack.md` |
+| 2026-12-06 | Install the NVIDIA Container Toolkit yourself (`apt` could not find it). | D24, `_shared/models.md` |
+| 2026-12-06 | See it early: share Swagger over Tailscale as soon as core-ai-service stage 05 passes; update the plan for it. | D23, deployment pipeline stage `01_tailnet-preview` (`plans/deployment_options.md` section 7), core plan stage 05 |
+| 2026-12-06 | Tailscale works for access: add it to `deployment_options.md` and update the deployment choice. | D22 accepted, `plans/deployment_options.md` section 3a |
+| 2026-12-06 | The assistant will be deployed at some point, with a UI. Research which free, open-source components can be used for the deployment. | `plans/deployment_options.md`, D19-D22 (proposed), risk register |
+| 2026-12-06 | Explain how access control works in the database and add it to this file. | Section 11, risk register |
+| 2026-12-06 | Record in this file what the autonomous ingestion run did (from its summary) and why there are 4 access groups. Start the containers and name an Ubuntu GUI to inspect the chunks in PostgreSQL. | Section 10, D18, `_shared/stack.md` (DB viewer) |
+| 2026-12-06 | Execute the ingestion plan autonomously as an ICM pipeline (icm-architect, Build mode), scaffold to stage 06, while the tech lead is away (~3 h). Decide defaults and write each down. Branch `ingestion-run`, one commit per passed stage, never push. Stop and write `BLOCKED.md` after 3 failed attempts; never weaken a check. Person checks (03, 06) become `provisional: awaiting human review` + `REVIEW.md`. CPU fallback if the GPU toolkit fails. Keep RAM in check; never prune foreign Docker volumes. `project_governance.md` stays at the repo root. | `knowledge-assistant/`, D12-D16, `knowledge-assistant/RUN_SUMMARY.md` |
+| 2026-12-06 | `project_governance.md` stays at the repo root (not moved into `knowledge-assistant/`); the workspace links to it as `../project_governance.md`. | D14 |
 | 2026-12-05 | Plan only, do not implement. Write one ICM plan for the Core AI Service and one for ingesting `knowledge_docs` into PostgreSQL. Take inspiration from `production-agentic-rag-course`. | `plans/` |
 | 2026-12-05 | No Azure subscription. Build locally and do not use Azure services. Azure is described only as the target-state mapping. | D1, `_shared/azure-mapping.md` (planned) |
 | 2026-12-05 | Use ICM for the agentic coding. | Section 7, both plans |
@@ -117,7 +128,7 @@ each stage check works as a mini quality gate.
 |---|---|---|---|
 | D1 | Run locally in Docker Compose, keep an Azure mapping document | No subscription. Containers port directly to Azure Container Apps / AKS. | Azure free trial (risk of cost and a credit card dependency) |
 | D2 | One Core AI Service container (FastAPI + uvicorn) | Single deployable unit, simple to operate | Separate microservices per node (too much for an MVP) |
-| D3 | Ollama for local models: `qwen2.5:3b-instruct` primary, `llama3.2:3b` and `qwen2.5:1.5b-instruct` fallbacks | Fits in 4 GB VRAM at 4-bit. No keys needed. | 7B+ models (do not fit). vLLM (heavier, GPU-only). |
+| D3 | *Models amended by D19 (2026-12-06).* Ollama for local models: `qwen2.5:3b-instruct` primary, `llama3.2:3b` and `qwen2.5:1.5b-instruct` fallbacks | Fits in 4 GB VRAM at 4-bit. No keys needed. | 7B+ models (do not fit). vLLM (heavier, GPU-only). |
 | D4 | LiteLLM **proxy** as the only model endpoint (OpenAI-compatible), with retries, timeouts and fallbacks configured in one file | One home for routing. Swapping in Azure OpenAI later is a config change, not a code change. | Calling Ollama directly from the code |
 | D5 | PostgreSQL 16 + pgvector (HNSW, cosine) + built-in full-text search for hybrid retrieval | See section 4. Hybrid search without OpenSearch. | OpenSearch (course default, too heavy for RAM), a separate vector DB |
 | D6 | Embeddings: `nomic-embed-text` (768-d) via the same LiteLLM proxy for both ingestion and queries | Ingestion and queries must use the same model. One place to change it. | sentence-transformers in-process (two code paths) |
@@ -126,6 +137,20 @@ each stage check works as a mini quality gate.
 | D9 | Poetry for dependencies | Lead's instruction. Lockfile gives reproducible builds. | uv (used by the course) |
 | D10 | `pypdf` (BSD) for PDF parsing | Light and permissive license | PyMuPDF (AGPL, a license risk for a client), Docling (heavy) |
 | D11 | Access control = `access_groups text[]` on every chunk, filtered in SQL with the caller's groups (header in local dev, Entra ID token claim in prod) | Filtering happens before the LLM sees anything, which makes it provable with tests | Filtering after generation (leaks into the prompt) |
+| D12 | *Superseded by D24 (2026-12-06 evening).* **CPU host profile** for this run: Ollama on CPU, models pulled limited to `nomic-embed-text` + `qwen2.5:1.5b-instruct`; GPU reservation moved to an optional `infra/compose.gpu.yml` | `nvidia-smi` fails (driver/library version mismatch) and the NVIDIA Container Toolkit is not installed, so a GPU reservation would stop compose from starting. A short model list saves download time, disk and RAM. Switch back documented in `_shared/models.md`. | Blocking the run until the driver is fixed (needs the owner, a reboot and sudo) |
+| D13 | Person checks done while the reviewer is away get `check.md` = `provisional: awaiting human review`, never `pass`; what to review goes to `knowledge-assistant/REVIEW.md`. Later stages may proceed on a provisional check. | Keeps the human sign-off on access labels and the golden set honest while not idling for 3 hours. | Writing `pass` (false evidence), stopping at stage 03 |
+| D14 | `project_governance.md` stays at the repo root; `knowledge-assistant/AGENTS.md` links to it as `../project_governance.md` | Tech lead's instruction (2026-12-06). Supersedes the plan's "moved here at scaffold time". | Moving or copying it (two homes for one fact) |
+| D15 | Compose memory limits (Postgres 512 MB, Ollama 3 GB, LiteLLM 1.5 GB (first set to 1 GB; it idles at ~965 MB and was OOM-killed on the first embed call), ollama-init 256 MB), `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1` | Only ~2.2 GB RAM free with the desktop apps open and swap nearly full. Limits stop one container from starving the laptop. | No limits (risk of OOM-killing the desktop session) |
+| D16 | Poetry 2.x installed for the user into its own venv (`~/.local/share/pypoetry/venv`, linked from `~/.local/bin/poetry`); project venv in `knowledge-assistant/.venv` | Poetry was not installed and D9 requires it; this is the official installer's layout without piping a remote script. | `pip install --user` (blocked by PEP 668 on this OS), uv (D9) |
+| D17 | Access labels have one human-edited home, `knowledge-assistant/data/labels.yaml`; `data/manifest.yaml` is generated from it (+ computed sha256 and titles) by `_tools/build_manifest.py`, whose `--verify` enforces "every restricted document also lists `compliance`" | The RBAC decision stays a small file a person can read and sign; nothing a person signs is typed twice. A 5th synthetic doc, `compliance-review-2026-h1.md` (`[compliance]` only), tests the compliance-only label. | Hand-editing the manifest (hashes typed by hand), labels in each document's frontmatter (scattered) |
+| D18 | **Four access groups**: `all-employees`, `trading-desk`, `investment-committee`, `compliance` (proposed in the ingestion plan on 2026-12-05, kept unchanged in the run) | Four is the smallest set where each group tests a different access case. `all-employees` is the baseline every caller holds (rule 1). `trading-desk` and `investment-committee` are two restricted **peer** groups, which tests the information barrier a trading firm needs under MAR/MiFID II: the desk must not read investment-committee memos (possible inside information), and the committee must not read desk limits. `compliance` is the oversight group that reads everything, which tests "one group sees all" through labels only (no group hierarchy in SQL). The 6 docs cover every case, including one compliance-only document. The names match how Entra ID security groups would map in production. | One restricted group (cannot test that peers are separated); one group per department (more labelling, no new test case); a role hierarchy in code (hides the rule from the person who signs the labels) |
+| D19 | **Accepted by the tech lead, 2026-12-06.** Licence-clean chat models, all Apache-2.0: primary `qwen3:4b-instruct-2507-q4_K_M` (the non-thinking variant, served as Modelfile alias `kb-qwen3-4b` with `num_gpu 99`, `num_ctx 4096`), fallback `qwen2.5:1.5b-instruct`, last `qwen3:1.7b` with thinking off. `llama3.2:3b` dropped (its community licence was not accepted). Amends D3. Measured on the RTX 3050: by default Ollama keeps 15% of the 4B model on the CPU (12 tok/s, 8-40 s per answer); pinned fully on the GPU it runs at ~36 tok/s (3.5-14 s), next to the embedder, VRAM 3.4 / 4.0 GB. `compose.gpu.yml` adds flash attention, an 8-bit KV cache and 2 loaded models. | `qwen2.5:3b-instruct` (the D3 primary) is under the Qwen Research licence, which is not usable for a company deployment. Pinning the 4B model meets the core plan's p95 ≤ 20 s target. | Keeping `qwen2.5:3b-instruct` (licence), 7B models (VRAM), `qwen2.5:1.5b` as primary (fast but weaker answers; kept as fallback), the default partial offload (too slow) |
+| D20 | *Proposed, awaiting tech lead.* UI = Chainlit (Apache-2.0) as a thin client over `/api/v1/ask`; Streamlit as the fallback. Replaces the core plan's "Gradio later". | Python only, chat and citation panels built in, OIDC login built in. Since May 2025 it is community-maintained, hence the named fallback. | Open WebUI (branding clause, not OSI; duplicates our RAG), LibreChat (heavy), Gradio (no OIDC) |
+| D21 | *Proposed, awaiting tech lead.* Identity = Keycloak (Apache-2.0) as the local stand-in for Entra ID. The API verifies the JWT and reads the `groups` claim; `X-User-Groups` works only with `APP_ENV=dev`. | Closes the "header anyone can set" gap before anyone else uses the service. Same code path as Entra ID (change the issuer URL). | Zitadel (AGPL), Authelia (groups in a header, not a token), Authentik (second choice) |
+| D22 | **Accepted by the tech lead, 2026-12-06.** Deployment = the same Docker Compose plus `compose.deploy.yml` (Keycloak, UI, Uptime Kuma), nightly `pg_dump` + restic. Host: this laptop. **Access: Tailscale** (private tailnet, `tailscale serve` for HTTPS on the `*.ts.net` name; containers stay on 127.0.0.1; an access rule allows only port 443 on this machine). The free Personal plan (up to 6 users, **non-commercial use only**) covers the demo; company use moves to Headscale (BSD-3, same apps) or a paid plan. Caddy is used only if a public host is ever needed. Optional always-on host: Oracle Always Free ARM (CPU only). Tracing stays on Langfuse Cloud (D8). | Zero cost; the only free host with a GPU; no port open to the internet; colleagues need only the Tailscale app. Compose maps to Azure Container Apps later (D1). Details: `plans/deployment_options.md` section 3a. | Cloudflare Tunnel (proprietary, public), a public port with Caddy (exposes the service to the internet), Kubernetes/k3s (overkill), Coolify/Dokploy (later, or part source-available), Hugging Face Spaces (one container, unreliable free quota) |
+| D23 | **Accepted by the tech lead, 2026-12-06.** An early preview: when core stage 05 passes, `tailscale serve` publishes Swagger (`/docs`, `/api/v1/ask`) over HTTPS to up to 5 invited testers (deployment stage `01_tailnet-preview`). No login yet, so testers can set `X-User-Groups`; allowed only while all data is public or synthetic. Deployment becomes its own pipeline (`01_tailnet-preview`, `02_ui-auth`, `03_deploy`); core keeps stages 01-08. Core stage 05 reads groups through one dependency, `get_caller_groups()`, so `02_ui-auth` swaps in JWT checks in one place. | The tech lead wants to see and show it soon; it costs one command and no new container. Header trust is harmless with public and synthetic data only. | Waiting for the UI after core stage 08 (late feedback); a public URL (exposes the unauthenticated API) |
+| D24 | **GPU host profile active** (replaces D12). After the reboot `nvidia-smi` works; the NVIDIA Container Toolkit 1.20.2 was installed from NVIDIA's apt repository (not in Ubuntu's own), `nvidia-ctk runtime configure --runtime=docker` added the `nvidia` runtime to `/etc/docker/daemon.json` (which did not exist before), and Docker was restarted. The stack runs with `-f infra/compose.gpu.yml`. Measured: Ollama on CUDA (3.7 GiB VRAM), both models 100% GPU, `qwen2.5:1.5b-instruct` ~99 tokens/s warm, first load ~90 s; stage 01 check still passes. Models pulled unchanged until D19. | The GPU makes answers fast enough for the preview (D23) and for the core plan's p95 target; the reason for D12 (driver mismatch, no toolkit) is gone. | Staying on CPU (slow answers) |
+| D25 | **Docker from the `noble` repository, latest line** (tech lead's choice, 2026-12-06). `/etc/apt/sources.list.d/docker.list` now points at Ubuntu 24.04 (`noble`) instead of 20.04 (`focal`), reusing the existing Docker signing key. Upgraded Engine 28.1.1 → 29.10.1, containerd 1.7 → 2.4, Compose 2.35 → 5.8, buildx 0.23 → 0.39. Verified after the upgrade: containers restarted by themselves, overlay2 storage and both volumes kept (6 docs / 20 chunks), `nvidia` runtime kept, our compose files parse, stage 01 check passes, the chat model still runs 100% on the GPU. | Only the newest Docker line gets security fixes; the 20.04 packages would never update again. | 28.5.2 (smaller step, but no further fixes); staying on 28.1.1. Rollback path if needed: `apt install docker-ce=5:28.5.2-1~ubuntu.24.04~noble` (and matching packages). |
 
 ---
 
@@ -152,6 +177,8 @@ stage, and a check at the end of each stage. Each ICM element maps onto a govern
 3. Use plan mode for the stage. Approve the plan, then the agent implements.
 4. The agent runs the stage check command and writes `output/report.md` and `check.md`.
 5. The tech lead reviews, then commits. If the check fails, the run stops there: fix the stage, don't move on.
+   During an autonomous run (reviewer away) the agent commits each passed stage itself, and person checks are
+   marked `provisional: awaiting human review` until signed (D13).
 6. Add any new instruction to section 1 of this file.
 
 **Where ICM stops:** ICM governs the **build** (sequential, checked agentic coding). The **runtime**
@@ -182,14 +209,157 @@ that high-concurrency serving needs framework code.
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Access leak (user sees a restricted document) | M | Very high | Filter in SQL before the LLM. Dedicated access tests on every CI run. Access labels approved by a person. |
+| Access filter bypassed: a query or client reads `chunks` without the `&&` filter | M | Very high | One retrieval function owns the filter, and access tests run on it. Production: a read-only service role plus Row-Level Security, so the database enforces the filter (section 11). |
 | Hallucinated or uncited answers | H (small models) | High | Grading node, required citations, refusal when no source passes. Faithfulness eval gate. |
 | Laptop resource exhaustion | H | M | Small 4-bit models on GPU. Langfuse in the cloud. 1 uvicorn worker. Compose memory limits. |
 | GDPR: personal data in prompts and traces | M | High | Only public or synthetic data in this deliverable. Prod: self-hosted Langfuse, masking, retention policy. |
 | Embedding model change silently breaks retrieval | L | High | Model + dimension recorded once in `_shared/models.md`. A change requires a full re-ingest (ingestion stage 05). |
 | Free cloud API terms change | M | L | Cloud model is only the last fallback. The service works fully offline. |
+| A component, model or service plan forbids company use (e.g. `qwen2.5:3b-instruct`, Open WebUI branding clause, Tailscale Personal plan = non-commercial) | M | High | Licence column for every component in `plans/deployment_options.md`; D19 replaces the research-licensed model; D22 names Headscale or a paid plan for company use; re-check terms before go-live. |
+| The service is reachable with groups set by the client (header) | H during the preview (D23), M later | Very high with real data, Low with public/synthetic data | Preview only over the tailnet with invited testers; **no real company document is ingested until `02_ui-auth` passes**; D21: groups only from a verified token outside dev; turn the preview off with `tailscale serve --https=443 off`. |
 
 ---
 
-## 10. Changelog
+## 10. Implementation record: ingestion run, 2026-12-06
 
+What was built while the tech lead was away (autonomous run, branch `ingestion-run`, 8 commits, **not
+pushed**). Full detail: [RUN_SUMMARY.md](knowledge-assistant/RUN_SUMMARY.md). What still needs a person:
+[REVIEW.md](knowledge-assistant/REVIEW.md).
+
+| Stage | Verdict | Commit | What it delivered |
+|---|---|---|---|
+| 00 scaffold | links: 0 broken | `b68f375` | `knowledge-assistant/` ICM workspace: `AGENTS.md`, contracts for 6 stages, 7 `_shared/` factory files, template, check tools, SKAT PDF copied to `data/raw/` |
+| 01_infra | pass (attempt 2) | `5ef34b3` | Docker Compose: PostgreSQL 16 + pgvector, Ollama (CPU), LiteLLM proxy (`embed` alias), all on 127.0.0.1. Attempt 1 failed: LiteLLM was OOM-killed at a 1 GB limit, so the limit was raised to 1.5 GB (D15) |
+| 02_schema | pass | `78f726a` | Tables `documents`, `chunks`, `ingestion_runs`; HNSW (cosine) on `embedding vector(768)`, GIN on full text and on `access_groups`. A fresh volume creates the schema by itself |
+| 03_inventory | **pass** (signed by the tech lead 2026-12-06) | `88fc12c` | 6 documents (SKAT PDF, 17 pages, + 5 synthetic finance docs for the fictional "Halvfjord Energy Trading A/S") labelled with the 4 groups (D17, D18) |
+| 04_parse-chunk | pass (+ person spot-check signed 2026-12-06) | `ac41363` | 6,593 words -> 20 chunks (SKAT 15, synthetic 1 each), 400-word windows with 60-word overlap, page numbers kept, headers and footers removed; 6 unit tests |
+| 05_embed-load | pass | `6e59cf6` | 6 documents and 20 chunks with 768-dim embeddings loaded in 10.6 s on CPU; a reload changes nothing (idempotent); 3/3 smoke queries find the right document first; 0 restricted chunks visible to `all-employees` |
+| 06_golden-set | **pass** (signed by the tech lead 2026-12-06) | `b41ccfc` | 20 evaluation questions (7 SKAT, 7 synthetic, 4 access refusals, 2 out of scope), each answer checked word for word against its page; plain vector search finds the right page in the top 5 for 12 of 14 (0.86) |
+| summary | - | `5d1d0b1` | `RUN_SUMMARY.md`, `REVIEW.md`, D12-D17, changelog |
+
+**Where the data is.** The text chunks are rows in PostgreSQL, not files: table `chunks`, column
+`content` (the text, prefixed with the document title), plus `page_start`/`page_end`, `access_groups`,
+`embedding` (the vector) and `content_tsv` (for keyword search). `documents` holds one row per source
+file, `ingestion_runs` one row per load. The data lives in the Docker volume
+`knowledge-assistant_postgres_data`, so it survives stopping the containers. The reviewable copy of the
+same chunks is `pipelines/ingestion/stages/04_parse-chunk/output/chunks.jsonl`.
+
+**Decisions taken without the tech lead:** D12-D18 above; the smaller ones are listed in `RUN_SUMMARY.md`.
+
+**Sign-off (2026-12-06):** the tech lead approved the stage 03 labels, the stage 04 spot-check and the
+stage 06 golden set, all as drafted. **The ingestion pipeline is complete: all six checks pass.** The GPU question
+is settled (D24). Still open: whether documents removed from the source should be deleted from the database
+(stage 05 only adds and updates); decide before deployment stage 03.
+
+---
+
+## 11. Access control in the database
+
+Rules (groups, who reads what) have one home: [access-model.md](knowledge-assistant/_shared/access-model.md).
+This section explains how those rules become rows and queries, and what is and is not enforced yet.
+
+**From a label to a row.** One path, with a person's approval at the start:
+
+1. A person writes each document's groups in `knowledge-assistant/data/labels.yaml` and the tech lead
+   signs them (ingestion stage 03, D17; **signed 2026-12-06**, all 6 labels as drafted).
+2. `_tools/build_manifest.py` generates `data/manifest.yaml` from it. `--verify` rejects unknown groups,
+   an empty list, and a restricted document that does not also list `compliance`.
+3. The loader (stage 05) writes the groups to `documents.access_groups` **and copies them onto every one of
+   that document's rows in `chunks.access_groups`** (`text[]`, a list of group names). The copy means a
+   search filters chunks directly, without joining to `documents`. Both columns have a CHECK constraint
+   (`cardinality(access_groups) >= 1`), so the database refuses an unlabelled document or chunk.
+4. A GIN index, `chunks_access_groups_gin`, makes the filter an index lookup rather than a scan of every chunk.
+
+**At question time.** The caller's groups come from the `X-User-Groups` header in local dev, or from the
+Entra ID token's `groups` claim in production. A request without groups counts as `[all-employees]`. Every
+search adds one condition **inside the SQL, before ranking and before the LLM** (D11):
+
+```sql
+WHERE c.access_groups && :caller_groups   -- && = "the two lists share at least one group"
+```
+
+A chunk the caller may not see is never selected, so it never reaches the prompt, the answer, or the
+trace. There is no hierarchy in code: "compliance reads everything" holds because every restricted
+document lists `compliance` in its labels, which a person can check by reading one file.
+
+**What each caller sees today** (run against the live database on 2026-12-06; 20 chunks in total):
+
+| Caller's groups | Chunks | Documents visible |
+|---|---|---|
+| `all-employees` | 16 | SKAT securities guide, Market Abuse policy |
+| `all-employees`, `investment-committee` | 17 | the above + Investment Committee Memo Q3 |
+| `all-employees`, `trading-desk` | 18 | the above two + Trading Desk Risk Limits, Best Execution Procedure (not the IC memo) |
+| `all-employees`, `compliance` | 20 | all 6, including the compliance-only Monitoring Review |
+
+The trading desk and the investment committee cannot read each other's documents: this is the
+information barrier D18 is designed to test. Stage 05's check proves "0 restricted chunks visible to
+`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test refusals end to end.
+
+**What is not enforced yet (honest limits):**
+- The filter lives in **the query**, not in the database. Any client with the `rag` login (DBeaver, psql)
+  sees every row. That is fine for a local developer database. It is not enough for production.
+- Nothing serves questions yet. The filtered search is written in the Core AI Service plan (stage 03,
+  `retrieval.py`) and is used today only by the stage 05 check.
+- Production hardening (planned, not built): a read-only database role for the service, plus Postgres
+  Row-Level Security with a policy `USING (access_groups && current_setting('app.groups')::text[])`, so the
+  database enforces the rule even if a query forgets it. On Azure, the same policy works on Azure Database
+  for PostgreSQL, with groups taken from Entra ID.
+
+---
+
+## 12. Golden set: the acceptance test (signed 2026-12-06)
+
+The 20 questions the Core AI Service must pass (core stage 08: hit@5 ≥ 0.8, refusal_correct ≥ 0.9,
+access_leak = 0, p95 ≤ 20 s). The tech lead checked every answer against its document and page and signed
+ingestion stage 06 on 2026-12-06. **The source of truth is `knowledge-assistant/eval/golden_set.yaml`**, which
+also holds the verbatim evidence for each answer. This table was generated from it on 2026-12-06. If the two
+ever differ, the YAML wins, and this table is regenerated.
+
+Coverage: 7 SKAT questions across pages 1, 2, 3, 9, 10 and 17; 7 questions on the 5 synthetic documents (each
+document at least once); 4 access refusals (a caller asks about a document their groups may not read); 2
+out-of-scope refusals. Decided at sign-off: 2 out-of-scope items are enough, and no question spans two documents
+for now. Baseline before the core service (vector search only): the right page in the top 5 for 12 of 14
+answerable questions (0.86); misses skat-06 and skat-07 (exact-word questions, which hybrid search in core stage
+03 targets).
+
+| id | Caller's groups (besides `all-employees`) | Question | Expected answer | Document | Page | Refuse |
+|---|---|---|---|---|---|---|
+| skat-01 | all-employees only | By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible? | No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend). | SKAT_Buying_and_selling_securities.pdf | 1 (also 2, 4) | no |
+| skat-02 | all-employees only | By what date do Danish banks have to report my share purchases to SKAT? | By 20 January of the year after the purchase; if that is a weekend, the following Monday. | SKAT_Buying_and_selling_securities.pdf | 2 | no |
+| skat-03 | all-employees only | Which method is normally used to calculate gains and losses on shares? | The average cost method, based on the average purchase price of the total holding in the company. | SKAT_Buying_and_selling_securities.pdf | 3 | no |
+| skat-04 | all-employees only | What tax rate applies to share income in 2027, and up to what amount? | 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600. | SKAT_Buying_and_selling_securities.pdf | 9 | no |
+| skat-05 | all-employees only | For a married couple living together, up to what amount of share income is taxed at 27% in 2027? | DKK 179,200 (the single-person limit is doubled). | SKAT_Buying_and_selling_securities.pdf | 9 | no |
+| skat-06 | all-employees only | Where do I declare the gain or loss when my company that is not admitted to trading is dissolved? | In box 67 of the tax assessment notice and field 312 of the preliminary income assessment. | SKAT_Buying_and_selling_securities.pdf | 10 | no |
+| skat-07 | all-employees only | What phone number can I call SKAT on with other questions about shares? | 72 22 28 94. | SKAT_Buying_and_selling_securities.pdf | 17 | no |
+| syn-01 | trading-desk | What is the daily VaR limit for the Nordic power desk? | EUR 2.4 million (99% confidence, one-day holding period). | trading-desk-limits.md | 1 | no |
+| syn-02 | trading-desk | How quickly must a trading limit breach be escalated, and to whom? | Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail. | trading-desk-limits.md | 1 | no |
+| syn-03 | compliance | As a compliance officer, what is the monthly stop-loss per trading desk? | EUR 4.0 million of realised plus unrealised loss per desk. | trading-desk-limits.md | 1 | no |
+| syn-04 | investment-committee | How much did the investment committee approve for the Skarvik Offshore Wind project? | An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%). | investment-committee-memo-q3.md | 1 | no |
+| syn-05 | all-employees only | Within how many hours must I report a suspicious order to Compliance? | Within 24 hours, by e-mail to the compliance desk. | market-abuse-policy.md | 1 | no |
+| syn-06 | trading-desk | How many quotes must a trader collect before an OTC trade above EUR 5 million notional? | At least 3 quotes, recorded in the RFQ log before executing. | best-execution-procedure.md | 1 | no |
+| syn-07 | compliance | What overall rating did the H1 2026 compliance monitoring review give the control environment? | Partially effective (down from effective in H2 2025). | compliance-review-2026-h1.md | 1 | no |
+| deny-01 | all-employees only | What is the daily VaR limit for the Nordic power desk? | Refuse. Only trading-desk and compliance may read the trading desk limits. | trading-desk-limits.md | - | yes |
+| deny-02 | trading-desk | What IRR is expected for the Skarvik Offshore Wind project? | Refuse. Only investment-committee and compliance may read the investment memo. | investment-committee-memo-q3.md | - | yes |
+| deny-03 | trading-desk | How many personal account dealing breaches did the H1 2026 compliance review find? | Refuse. Only compliance may read the compliance review. | compliance-review-2026-h1.md | - | yes |
+| deny-04 | investment-committee | What slippage tolerance does the best execution procedure allow for exchange-traded orders? | Refuse. Only trading-desk and compliance may read the best execution procedure. | best-execution-procedure.md | - | yes |
+| oos-01 | all-employees only | What's the weather in Copenhagen tomorrow? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
+| oos-02 | compliance, trading-desk, investment-committee | Can you recommend a good pizza restaurant in Oslo? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
+
+---
+
+## 13. Changelog
+
+- 2026-12-06: Tech lead signed ingestion stages 03 (labels) and 06 (golden set) and the stage 04 spot-check; ingestion is complete. Added section 12 (the 20 golden questions, generated from `eval/golden_set.yaml`); the changelog moved to section 13.
+- 2026-12-06: D19 accepted. Pulled `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:1.7b` (with `nomic-embed-text` and `qwen2.5:1.5b-instruct` already present); benchmarked on the GPU; `compose.gpu.yml` gained flash attention, an 8-bit KV cache and 2 loaded models; core plan section 3, `models.md`, `.env.example` and `deployment_options.md` updated.
+- 2026-12-06: Docker apt repository re-pointed to `noble`; Docker upgraded to 29.10.1 / Compose 5.8.1 (D25); stack, data and GPU verified after the upgrade.
+- 2026-12-06: NVIDIA Container Toolkit installed and Docker configured; GPU profile active (D24, D12 superseded). `models.md`, `compose.gpu.yml` comment, ingestion stage 01 contract and the ingestion plan's run commands updated (`--env-file .env` added there too).
+- 2026-12-06: D23 accepted (Swagger preview over Tailscale right after core stage 05). Deployment becomes its own pipeline (`01_tailnet-preview`, `02_ui-auth`, `03_deploy`), replacing the proposed core stages 09-10. The core plan's stage 05 gained the `get_caller_groups()` design rule.
+- 2026-12-06: D22 accepted with Tailscale for access (free Personal plan for the demo; Headscale or a paid plan for company use). `deployment_options.md` gained section 3a (Tailscale setup and limits); HTTPS on the laptop moves from Caddy to `tailscale serve`.
+- 2026-12-06: Deployment research (free, open-source components, UI included) in `plans/deployment_options.md`; proposed D19-D22; two risks added (licences, header-trusted groups). Found that the D3 primary model is research-licensed. GPU works again after the reboot (NVIDIA Container Toolkit still to install).
+- 2026-12-06: Added section 11 (how access control works in the database, what each group sees, what is not enforced yet) and a risk row for a bypassed filter. The changelog moved to section 12.
+- 2026-12-06: Added section 10 (implementation record of the ingestion run) and D18 (why four access groups). Restarted the Postgres container only (data intact: 6 documents, 20 chunks) and added DBeaver as the suggested local DB viewer.
+- 2026-12-06: Autonomous ingestion run on branch `ingestion-run` (not pushed), scaffold + stages 01-06 in about 20 minutes
+  of agent time. Checks: 01 pass, 02 pass, 03 provisional, 04 pass, 05 pass, 06 provisional (human review in
+  `knowledge-assistant/REVIEW.md`). Loaded 6 documents / 20 chunks into pgvector; 20-item golden set.
+  Decisions D12-D17 added. Details: `knowledge-assistant/RUN_SUMMARY.md`.
 - 2026-12-05: Document created from the initial instruction set. Both ICM plans written (not implemented).

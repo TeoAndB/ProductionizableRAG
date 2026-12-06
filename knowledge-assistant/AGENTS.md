@@ -1,0 +1,44 @@
+# Knowledge Assistant - entry file
+
+ICM workspace for the Case C internal RAG assistant: local documents go in, a PostgreSQL + pgvector
+knowledge base (and later a Core AI Service answering cited questions) comes out. Local only, no Azure, no API keys.
+
+Form: Umbrella (one entry, one shared factory, pipelines under `pipelines/`). Only the ingestion
+pipeline exists so far; core-ai-service is added after ingestion passes stage 06.
+
+## Where things live
+
+| Folder / file | What it holds |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | the pipelines, their order, the shared factory |
+| [pipelines/ingestion/](pipelines/ingestion/CONTEXT.md) | run this first: infra, schema, inventory, chunks, load, golden set |
+| `_shared/` | factory: stack, schema, models, access model, chunking, standards, Azure mapping |
+| `_templates/` | blank starters (stage report) |
+| `_tools/` | `links.py` and the stage check scripts |
+| `data/raw/` | verbatim source docs, never edited; `data/manifest.yaml` labels them |
+| `infra/` | Docker Compose, LiteLLM config, DB init SQL |
+| `src/rag/` | Python package (Poetry): `common/` shared, `ingestion/` CLI |
+| `eval/` | golden question set |
+| [../project_governance.md](../project_governance.md) | governance: instruction log, decisions, risks (lives at the repo root) |
+
+## Route by what just happened
+
+| If | Go to | Then stop at |
+|---|---|---|
+| starting the project | [ingestion 01_infra](pipelines/ingestion/stages/01_infra/CONTEXT.md) | the stage's check |
+| a stage's `check.md` says `pass` or `provisional` | next numbered stage | the stage's check |
+| a `check.md` says `fail` or `BLOCKED.md` exists | that stage; fix, re-run the check | the stage's check |
+| asked for status | `pipelines/*/stages/*/output/check.md` | report what exists |
+| a new instruction from the tech lead | [../project_governance.md](../project_governance.md) section 1 | the log entry |
+
+## Conventions
+
+- Run every command from this folder (`knowledge-assistant/`). Paths in contracts are relative to it,
+  so one path form serves both `## Inputs` and commands (`links.py` resolves root-relative paths).
+- `check.md` first line: `pass`, `fail: <why>`, or `provisional: awaiting human review` (person checks
+  done by an agent while the reviewer is away; see `REVIEW.md` when it exists).
+- Secrets live only in `.env` (gitignored); `.env.example` lists the names.
+
+## The one rule
+
+Nothing moves to the next stage until the last one's check passes.

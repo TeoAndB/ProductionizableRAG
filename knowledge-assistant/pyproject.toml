@@ -1,0 +1,48 @@
+[project]
+name = "rag"
+version = "0.1.0"
+description = "Knowledge assistant: ingestion into PostgreSQL + pgvector (and later the Core AI Service)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.3,<3",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.2,<4",
+    "pgvector>=0.3,<1",
+    "pypdf>=5,<7",
+    "python-docx>=1.1,<2",
+    "openai>=1.40,<3",
+    "tenacity>=8.5,<10",
+    "typer>=0.12,<1",
+    "pyyaml>=6,<7",
+]
+
+[project.scripts]
+ingest = "rag.ingestion.cli:app"
+
+[tool.poetry]
+packages = [{ include = "rag", from = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8"
+ruff = ">=0.6"
+mypy = "^1.11"
+types-pyyaml = "^6"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]

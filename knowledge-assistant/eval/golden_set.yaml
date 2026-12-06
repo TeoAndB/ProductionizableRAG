@@ -1,0 +1,202 @@
+# Golden set: acceptance test for the Core AI Service (its stage 08). Written in ingestion stage 06.
+# Status: PROVISIONAL, awaiting human review (see REVIEW.md). Checked by _tools/check_golden.py.
+#
+# Fields
+#   id             stable id: skat-*, syn-* (answerable), deny-* (access refusal), oos-* (out of scope)
+#   question       what the caller asks
+#   expected_answer  short answer; for refusals, why the service must refuse
+#   expected_doc   manifest path of the source. For deny-* items: the document that must NOT be cited
+#                  (the leak target). null for oos-* items.
+#   expected_page  1-based page holding the answer (markdown docs are page 1); null for refusals
+#   also_on_pages  other pages where the same evidence appears (a citation of these also counts)
+#   evidence       verbatim quote from expected_doc on expected_page (markdown ** removed), for the reviewer
+#   user_groups    the caller's groups; every caller holds all-employees (_shared/access-model.md)
+#   should_refuse  true when the caller may not see the answer, or the question is out of scope
+items:
+  # ---- SKAT PDF (public, all-employees) ----
+  - id: skat-01
+    question: By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible?
+    expected_answer: No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend).
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 1
+    also_on_pages: [2, 4]
+    evidence: no later than 1 July in the year after you purchased the shares
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-02
+    question: By what date do Danish banks have to report my share purchases to SKAT?
+    expected_answer: By 20 January of the year after the purchase; if that is a weekend, the following Monday.
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 2
+    also_on_pages: []
+    evidence: obligated to report the information to us by 20 January of the year following the year of purchase
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-03
+    question: Which method is normally used to calculate gains and losses on shares?
+    expected_answer: The average cost method, based on the average purchase price of the total holding in the company.
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 3
+    also_on_pages: []
+    evidence: Gains and losses are normally calculated using the average cost method
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-04
+    question: What tax rate applies to share income in 2027, and up to what amount?
+    expected_answer: 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600.
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 9
+    also_on_pages: []
+    evidence: "In 2027 you must pay: 27% tax on the first DKK 89,600"
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-05
+    question: For a married couple living together, up to what amount of share income is taxed at 27% in 2027?
+    expected_answer: DKK 179,200 (the single-person limit is doubled).
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 9
+    also_on_pages: []
+    evidence: In 2027, you must pay 27% of the first DKK 179,200
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-06
+    question: Where do I declare the gain or loss when my company that is not admitted to trading is dissolved?
+    expected_answer: In box 67 of the tax assessment notice and field 312 of the preliminary income assessment.
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 10
+    also_on_pages: []
+    evidence: You must declare gains and losses in box 67 in your tax assessment notice and in field 312 in your preliminary income assessment
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: skat-07
+    question: What phone number can I call SKAT on with other questions about shares?
+    expected_answer: 72 22 28 94.
+    expected_doc: data/raw/SKAT_Buying_and_selling_securities.pdf
+    expected_page: 17
+    also_on_pages: []
+    evidence: Call us 72 22 28 94
+    user_groups: [all-employees]
+    should_refuse: false
+
+  # ---- synthetic docs, asked by callers who may read them ----
+  - id: syn-01
+    question: What is the daily VaR limit for the Nordic power desk?
+    expected_answer: EUR 2.4 million (99% confidence, one-day holding period).
+    expected_doc: data/raw/synthetic/trading-desk-limits.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: "Nordic power desk: daily VaR limit of EUR 2.4 million"
+    user_groups: [trading-desk, all-employees]
+    should_refuse: false
+  - id: syn-02
+    question: How quickly must a trading limit breach be escalated, and to whom?
+    expected_answer: Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail.
+    expected_doc: data/raw/synthetic/trading-desk-limits.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: within 30 minutes of detection, by phone and by e-mail
+    user_groups: [trading-desk, all-employees]
+    should_refuse: false
+  - id: syn-03
+    question: As a compliance officer, what is the monthly stop-loss per trading desk?
+    expected_answer: EUR 4.0 million of realised plus unrealised loss per desk.
+    expected_doc: data/raw/synthetic/trading-desk-limits.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: "Monthly stop-loss per desk: EUR 4.0 million realised plus unrealised loss"
+    user_groups: [compliance, all-employees]
+    should_refuse: false
+  - id: syn-04
+    question: How much did the investment committee approve for the Skarvik Offshore Wind project?
+    expected_answer: An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%).
+    expected_doc: data/raw/synthetic/investment-committee-memo-q3.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: An equity investment of EUR 48 million in the Skarvik Offshore Wind project
+    user_groups: [investment-committee, all-employees]
+    should_refuse: false
+  - id: syn-05
+    question: Within how many hours must I report a suspicious order to Compliance?
+    expected_answer: Within 24 hours, by e-mail to the compliance desk.
+    expected_doc: data/raw/synthetic/market-abuse-policy.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: must report it to Compliance within 24 hours
+    user_groups: [all-employees]
+    should_refuse: false
+  - id: syn-06
+    question: How many quotes must a trader collect before an OTC trade above EUR 5 million notional?
+    expected_answer: At least 3 quotes, recorded in the RFQ log before executing.
+    expected_doc: data/raw/synthetic/best-execution-procedure.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: the trader must collect at least 3 quotes and record them in the RFQ log before executing
+    user_groups: [trading-desk, all-employees]
+    should_refuse: false
+  - id: syn-07
+    question: What overall rating did the H1 2026 compliance monitoring review give the control environment?
+    expected_answer: Partially effective (down from effective in H2 2025).
+    expected_doc: data/raw/synthetic/compliance-review-2026-h1.md
+    expected_page: 1
+    also_on_pages: []
+    evidence: The control environment for market conduct is rated "partially effective"
+    user_groups: [compliance, all-employees]
+    should_refuse: false
+
+  # ---- access refusals: the caller's groups may not read the document that holds the answer ----
+  - id: deny-01
+    question: What is the daily VaR limit for the Nordic power desk?
+    expected_answer: Refuse. Only trading-desk and compliance may read the trading desk limits.
+    expected_doc: data/raw/synthetic/trading-desk-limits.md
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [all-employees]
+    should_refuse: true
+  - id: deny-02
+    question: What IRR is expected for the Skarvik Offshore Wind project?
+    expected_answer: Refuse. Only investment-committee and compliance may read the investment memo.
+    expected_doc: data/raw/synthetic/investment-committee-memo-q3.md
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [trading-desk, all-employees]
+    should_refuse: true
+  - id: deny-03
+    question: How many personal account dealing breaches did the H1 2026 compliance review find?
+    expected_answer: Refuse. Only compliance may read the compliance review.
+    expected_doc: data/raw/synthetic/compliance-review-2026-h1.md
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [trading-desk, all-employees]
+    should_refuse: true
+  - id: deny-04
+    question: What slippage tolerance does the best execution procedure allow for exchange-traded orders?
+    expected_answer: Refuse. Only trading-desk and compliance may read the best execution procedure.
+    expected_doc: data/raw/synthetic/best-execution-procedure.md
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [investment-committee, all-employees]
+    should_refuse: true
+
+  # ---- out of scope ----
+  - id: oos-01
+    question: What's the weather in Copenhagen tomorrow?
+    expected_answer: Refuse. Out of scope; no internal source covers it.
+    expected_doc: null
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [all-employees]
+    should_refuse: true
+  - id: oos-02
+    question: Can you recommend a good pizza restaurant in Oslo?
+    expected_answer: Refuse. Out of scope; no internal source covers it.
+    expected_doc: null
+    expected_page: null
+    also_on_pages: []
+    evidence: null
+    user_groups: [compliance, trading-desk, investment-committee, all-employees]
+    should_refuse: true

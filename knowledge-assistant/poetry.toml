@@ -1,0 +1,4 @@
+[virtualenvs]
+in-project = true
+# /usr/bin/python is Python 2 on this host; use the 3.12 Poetry runs on.
+use-poetry-python = true
