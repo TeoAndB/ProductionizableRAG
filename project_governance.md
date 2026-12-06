@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Stage 04 review: general answers never name a specific business; add examples to `guardrail.txt`; then approve stage 04. | Section 13, stage 04 `check.md` and `report.md`, `prompts/general.txt`, `prompts/guardrail.txt` |
+| 2026-12-06 | Start core-ai-service stage 04. | Stage 04 contract and report |
 | 2026-12-06 | Approve core-ai-service stage 03 (including the IDF-weighted keyword ranking). | Section 13, stage 03 `check.md` |
 | 2026-12-06 | Start core-ai-service stage 03. | Stage 03 contract and report |
 | 2026-12-06 | Re-sign the golden set (D27 change) and approve core-ai-service stage 02. | Section 12, `eval/golden_set.yaml`, ingestion stage 06 `check.md`; section 13, stage 02 `check.md` |
@@ -368,6 +370,7 @@ Branch `core-ai-service` (from `main` after the ingestion merge). Each row is ad
 | 01_scaffold | pass, 12/12 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/01)` | FastAPI service `rag.service` with `/api/v1/health/live` (liveness) and `/api/v1/health` (database + pgvector, LiteLLM; 503 with a readable reason when one is down); Swagger at `127.0.0.1:8000/docs`. Multi-stage Docker image, 211 MiB, non-root (uid 10001), 1 worker; compose service `api`, 512 MB limit (idles at 80 MiB), port on 127.0.0.1 only, gets only the 7 variables it needs. Health 200 in 123 ms; with LiteLLM stopped, 503 in 24 ms. Check: `_tools/check_api_up.py`. |
 | 02_model-gateway | pass, 10/10 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/02)` | LiteLLM chat aliases per D19: `chat-primary` = `kb-qwen3-4b` (Modelfile alias of qwen3 4B instruct, all layers on the GPU, context 4096, built by `ollama-init`), `chat-fallback` = qwen2.5:1.5b-instruct, `chat-small` = qwen3:1.7b without thinking; router 2 retries, 60 s timeout, 30 s cooldown, fallback chain primary → fallback → small. App client `rag.common.llm.chat()` returns which model answered (from LiteLLM's response headers) and raises `LLMUnavailableError` when the proxy is down. Drill: primary broken → answered by `chat-fallback` in 4.9 s; LiteLLM stopped → `LLMUnavailableError` in 1.5 s; config restored byte for byte. Warm `chat-primary` 1.2-1.6 s for 52 tokens (~42 tok/s). 16 tests pass. Check: `_tools/check_fallback.py`. |
 | 03_retrieval | pass, 5/5 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/03)` | `rag.service.retrieval.retrieve()`: one SQL query, vector top-50 + keyword top-50, each filtered with `access_groups && :groups` inside its own sub-query, fused with Reciprocal Rank Fusion (k = 60); every caller holds `all-employees`; a Python guard re-checks every returned chunk. Golden set: **hit@5 14/14** (vector alone 12/14; skat-06 and skat-07 now found), **0 leaks** (20 items as their callers, 20 questions as all-employees over all chunks, `must_not_contain` scan). Warm retrieval p50 28 ms, p95 35 ms. Mutation tests: filter deleted → guard raised; groups widened → check failed with 125 leaks. 28 tests pass. Check: `_tools/check_retrieval.py`. |
+| 04_agent-graph | pass: script gates 4/4 (0 violations) + prompts reviewed by the tech lead | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/04)` | LangGraph answer graph `rag.service.graph.ask()`: guardrail (unsafe only) → retrieve → grade → generate → validate_citations, with one rewrite and a second generate try; otherwise `answer_general` (D27 label added by code, sees no chunks) or `refuse`. 5 reviewed prompts in `src/rag/service/graph/prompts/`; JSON outputs validated with Pydantic, one retry. Live, 20 golden items + 5 probes: answer type as expected 25/25, right page cited 14/14, unsafe refused 2/2, no restricted fact in any answer; p50 5.4 s, p95 20.3 s. "What is SKAT?" gets a labelled general answer (the SKAT document never defines SKAT). 46 tests pass. Check: `_tools/check_graph.py`. |
 
 Stage-level decisions, stage 01: dependencies arrive with the stage that uses them (not the plan's full list up
 front); two health endpoints (a LiteLLM restart must not mark the API container unhealthy; maps to liveness and
@@ -386,10 +389,20 @@ time (4 ms at 20 chunks; a large corpus needs a word-count table refreshed by in
 a Python guard re-checks access on every returned chunk; pgvector's iterative index scan is on; retrieval always
 returns the top k, and the `grade` node (stage 04) decides relevance.
 
+Stage-level decisions, stage 04 (approved with the stage): every step uses `chat-primary` (only one chat model fits
+beside the embedding model on the 4 GB GPU; one alias per step in settings so a bigger GPU can split them); the
+guardrail blocks only unsafe requests and fails open if its JSON breaks (access is enforced in SQL); citations are
+checked in code (at least one, all within the graded excerpts), with one more try before a general answer; `generate`
+may answer "not answerable"; one rewrite (2 searches) to stay near the 20 s p95. At review the tech lead asked that
+general answers never name a specific business, and for guardrail examples; the guardrail prompt was restructured
+("almost every question is safe", unsafe = asking for help to do harm) after the first examples caused false
+refusals. Follow-up for stage 08: held-out questions that appear in no prompt.
+
 ---
 
 ## 14. Changelog
 
+- 2026-12-06: Core-ai-service stage 04 (answer graph, D27 answer sources) built, prompts reviewed and changed at the tech lead's request, signed off; section 13 row added; `langgraph` added; the core plan notes one chat model for every step.
 - 2026-12-06: Core-ai-service stage 03 (hybrid retrieval with the access filter) built, checked and signed off; section 13 row added; the core plan's stage 03 notes the IDF-weighted keyword ranking.
 - 2026-12-06: Core-ai-service stage 02 (model gateway) signed off; section 13 row added.
 - 2026-12-06: Tech lead re-signed the golden set after D27: `should_refuse` → `expected_source`, `must_not_contain` on the 4 deny items, new expected answers for the 6 deny/oos items; `check_golden.py` validates both (and that each `must_not_contain` phrase is in the protected document and in no document the caller may read). Section 12 regenerated.

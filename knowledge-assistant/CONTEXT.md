@@ -5,7 +5,7 @@ Three pipelines share one factory and one Poetry project. They run in order:
 | Order | Pipeline | Delivers | Status |
 |---|---|---|---|
 | 1 | [ingestion](pipelines/ingestion/CONTEXT.md) | running stores, schema, labelled docs, chunks, vectors in Postgres, golden set | complete 2026-12-06: all 6 checks pass (03 and 06 signed by the tech lead) |
-| 2 | [core-ai-service](pipelines/core-ai-service/CONTEXT.md) | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | in progress (01-03 signed) |
+| 2 | [core-ai-service](pipelines/core-ai-service/CONTEXT.md) | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | in progress (01-04 signed) |
 | 3 | deployment | Swagger preview over Tailscale (after core 05), UI + login (after core 08), deploy | planned, not scaffolded (plan: `../plans/deployment_options.md` section 7) |
 
 Ingestion stage 01 brings up the infrastructure (PostgreSQL + pgvector, Ollama, LiteLLM proxy) that the

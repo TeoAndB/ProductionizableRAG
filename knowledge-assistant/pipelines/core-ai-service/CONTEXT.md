@@ -13,7 +13,7 @@ orchestrates the build.
 | [01_scaffold](stages/01_scaffold/CONTEXT.md) | FastAPI app, settings, health endpoints, Dockerfile, compose `api` | script `_tools/check_api_up.py` |
 | [02_model-gateway](stages/02_model-gateway/CONTEXT.md) | LiteLLM chat aliases (D19), retries, fallbacks, app LLM client | script `_tools/check_fallback.py` (fallback drill) |
 | [03_retrieval](stages/03_retrieval/CONTEXT.md) | hybrid search (vector + IDF-weighted keywords, RRF) + access filter | script `_tools/check_retrieval.py` (golden hit@5, leak probes) |
-| 04_agent-graph | LangGraph nodes, prompts, structured outputs | tests + **person** reviews prompts |
+| [04_agent-graph](stages/04_agent-graph/CONTEXT.md) | LangGraph steps, prompts, structured outputs, D27 answer sources | script `_tools/check_graph.py` + **person** reviews prompts |
 | 05_api-swagger | `/ask`, schemas, Swagger examples; then deployment `01_tailnet-preview` (D23) | script |
 | 06_tracing | Langfuse spans and latencies | script |
 | 07_tests-ci | pytest suite, ruff, GitHub Actions, pre-commit | script |

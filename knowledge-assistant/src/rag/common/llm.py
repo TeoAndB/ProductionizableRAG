@@ -77,9 +77,14 @@ def chat(
     max_tokens: int = 512,
     temperature: float = 0.1,
     client: OpenAI | None = None,
+    json_mode: bool = False,
 ) -> ChatResult:
-    """One chat completion by alias. Raises `LLMUnavailableError`, never hangs past the configured timeout."""
+    """One chat completion by alias. Raises `LLMUnavailableError`, never hangs past the configured timeout.
+
+    `json_mode` asks for a JSON object (Ollama's JSON format through LiteLLM); the caller still validates it.
+    """
     start = time.perf_counter()
+    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
     try:
         raw = _create(
             client or _client(),
@@ -87,6 +92,7 @@ def chat(
             messages=list(messages),
             max_tokens=max_tokens,
             temperature=temperature,
+            **extra,
         )
     except RetryError as e:  # 3 connection attempts failed: the proxy is down
         raise LLMUnavailableError(f"LiteLLM proxy unreachable: {e.last_attempt.exception()}") from e

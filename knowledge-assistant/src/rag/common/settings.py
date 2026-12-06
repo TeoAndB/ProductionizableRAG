@@ -40,6 +40,16 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 50
     rrf_k: int = 60
 
+    # Answer graph (core-ai-service stage 04). One chat model for every step by default: on the 4 GB GPU
+    # only one chat model fits next to the embedding model, and switching costs seconds (stage 04 report).
+    guardrail_alias: str = "chat-primary"
+    grade_alias: str = "chat-primary"
+    rewrite_alias: str = "chat-primary"
+    generate_alias: str = "chat-primary"
+    general_alias: str = "chat-primary"
+    max_retrieval_attempts: int = 2  # the first search + at most one rewritten search
+    max_generate_attempts: int = 2  # a second try when the citations don't check out
+
     @property
     def database_url(self) -> str:
         return (

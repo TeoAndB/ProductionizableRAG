@@ -4,7 +4,7 @@ Goal: a containerized RAG service (FastAPI + uvicorn) with a Swagger UI where yo
 topic. It returns cited answers from PostgreSQL + pgvector, respects access groups, calls local models
 through a LiteLLM proxy with retry and fallback, and is traced and evaluated in Langfuse.
 
-Status: in progress on branch `core-ai-service` (stages 01-03 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
+Status: in progress on branch `core-ai-service` (stages 01-04 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
 Prerequisite: [knowledge ingestion pipeline](knowledge_ingestion_icm_plan.md) passed through stage 06.
 The workspace layout and shared factory (`_shared/`) are defined there and are not repeated here.
 
@@ -189,7 +189,7 @@ Rules for `general_knowledge` answers:
 - **Builds** `src/rag/service/graph/`:
   - `state.py`: Pydantic/TypedDict state: question, user_groups, rewritten_query, attempts, chunks, graded_chunks, answer, citations, model_used, timings.
   - Nodes:
-    - `guardrail`: small model with a structured output `{safe: bool, reason}`; it only blocks unsafe or abusive requests (D27: an off-topic question is not refused, it gets a labelled general answer)
+    - `guardrail`: the chat model (built: `chat-primary` for every step, since only one chat model fits on the 4 GB GPU) with a structured output `{safe: bool, reason}`; it only blocks unsafe or abusive requests (D27: an off-topic question is not refused, it gets a labelled general answer)
     - `retrieve`: calls stage 03
     - `grade`: keeps the chunks that are relevant to the question
     - `rewrite`: runs when no chunk passes, at most 2 attempts
