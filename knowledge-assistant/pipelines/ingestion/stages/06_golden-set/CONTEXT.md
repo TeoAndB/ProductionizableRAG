@@ -13,12 +13,12 @@ Do NOT load: the database, the embedding code, the core-ai-service plan beyond i
 ## Process
 1. If an input is missing or empty, stop and say which.
 2. Draft `eval/golden_set.yaml`: 15-20 items, each with `id`, `question`, `expected_answer` (short),
-   `expected_doc` (manifest `path`, or null), `expected_page` (or null), `user_groups`, `should_refuse`.
-   Cover: SKAT facts across several pages, each synthetic doc, refusals for groups that may not see a
+   `expected_doc` (manifest `path`, or null), `expected_page` (or null), `user_groups`, `expected_source` (`documents` | `general_knowledge`, D27), and for `deny-*` items
+   `must_not_contain`. Cover: SKAT facts across several pages, each synthetic doc, questions from groups that may not see a
    doc, and out-of-scope questions ("what's the weather").
 3. Run `.venv/bin/python _tools/check_golden.py`: schema valid, every expected answer's key phrase is
-   found in a chunk of `expected_doc` whose pages cover `expected_page`, refusal items are consistent
-   with the manifest labels.
+   found in a chunk of `expected_doc` whose pages cover `expected_page`, `deny-*` items are consistent
+   with the manifest labels and their `must_not_contain` phrases are a real leak test.
 
 ## Outputs
 - `eval/golden_set.yaml`

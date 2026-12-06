@@ -142,7 +142,7 @@ starts only when the core stage it depends on has passed.
 | Stage | Starts after | Job | Check |
 |---|---|---|---|
 | `01_tailnet-preview` (**accepted, D23**) | core `05_api-swagger` passes | Share Swagger with a few invited people over Tailscale, as early as possible (below) | script + **person** |
-| `02_ui-auth` (proposed, D20 + D21) | core `08_evals` passes | Keycloak realm with the 4 groups (D18) and test users; the API verifies JWTs and reads `groups` (header only when `APP_ENV=dev`); a Chainlit UI with login, citations and a refusal message | script: a token for each test user sees exactly the table in governance section 11; a **person** tries the UI |
+| `02_ui-auth` (proposed, D20 + D21) | core `08_evals` passes | Keycloak realm with the 4 groups (D18) and test users; the API verifies JWTs and reads `groups` (header only when `APP_ENV=dev`); a Chainlit UI with login, citations, and a clearly different look for `general_knowledge` answers (D27 label) | script: a token for each test user sees exactly the table in governance section 11; a **person** tries the UI |
 | `03_deploy` (D22) | `02_ui-auth` passes | `compose.deploy.yml` (keycloak, ui, uptime-kuma); `tailscale serve` moves from `/docs` to the UI (`/`) and Keycloak (`/auth`); the backup job; a CI image scan; a runbook | script: HTTPS health check on the `ts.net` name from a second tailnet device, ports 5432/4000/11434 unreachable over the tailnet, a restore test from the backup; a **person** signs the runbook |
 
 ### Stage 01_tailnet-preview: Swagger over Tailscale, right after core stage 05

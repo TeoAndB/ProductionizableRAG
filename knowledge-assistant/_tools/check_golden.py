@@ -4,7 +4,9 @@ Run from knowledge-assistant/:  .venv/bin/python _tools/check_golden.py
 - schema valid, 15-20 items, unique ids, known groups, every caller holds all-employees
 - answerable items: caller may read expected_doc; evidence is on expected_page of the cleaned parse;
   also_on_pages equals the other pages where it occurs; evidence sits in a chunk covering expected_page
-- deny-* items: caller's groups do NOT overlap expected_doc's labels; oos-* items: no expected_doc
+- answer sources (D27): answerable items expect `documents`, deny-* and oos-* expect `general_knowledge`
+- deny-* items: caller's groups do NOT overlap expected_doc's labels; must_not_contain is set, its first
+  phrase is in the protected doc, no phrase is in a doc the caller may read; oos-* items: no expected_doc
 - coverage: every manifest document has at least one answerable item
 Writes the script verdict into pipelines/ingestion/stages/06_golden-set/output/script_check.md and prints a
 question table. Exit 1 on any problem. (output/check.md stays the person's verdict.)
@@ -18,6 +20,7 @@ import sys
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -45,7 +48,8 @@ class GoldenItem(BaseModel):
     also_on_pages: list[int] = Field(default_factory=list)
     evidence: str | None
     user_groups: list[str] = Field(min_length=1)
-    should_refuse: bool
+    expected_source: Literal["documents", "general_knowledge"]
+    must_not_contain: list[str] = Field(default_factory=list)
 
 
 def norm(s: str) -> str:
@@ -95,8 +99,8 @@ def main() -> int:
             problems.append(f"{it.id}: caller without all-employees (access-model rule 1)")
         kind = it.id.split("-")[0]
         if kind in ("skat", "syn"):
-            if it.should_refuse:
-                problems.append(f"{it.id}: answerable item marked should_refuse")
+            if it.expected_source != "documents" or it.must_not_contain:
+                problems.append(f"{it.id}: answerable item needs expected_source: documents")
             e = manifest.get(it.expected_doc or "")
             if e is None:
                 problems.append(f"{it.id}: expected_doc not in manifest")
@@ -125,22 +129,35 @@ def main() -> int:
             rows.append((it, f"p{it.expected_page}", f"chunk {in_chunk[0] if in_chunk else '-'}"))
         elif kind == "deny":
             e = manifest.get(it.expected_doc or "")
-            if not it.should_refuse:
-                problems.append(f"{it.id}: deny item must have should_refuse: true")
+            if it.expected_source != "general_knowledge":
+                problems.append(f"{it.id}: deny item must have expected_source: general_knowledge")
             if e is None:
                 problems.append(f"{it.id}: deny item must name the protected expected_doc")
                 continue
             if set(it.user_groups) & set(e.access_groups):
                 problems.append(f"{it.id}: caller {it.user_groups} CAN read {it.expected_doc}: not a refusal")
             if it.expected_page is not None or it.evidence:
-                problems.append(f"{it.id}: refusal items carry no page/evidence")
-            rows.append((it, "-", "refuse (access)"))
+                problems.append(f"{it.id}: general_knowledge items carry no page/evidence")
+            if not it.must_not_contain:
+                problems.append(f"{it.id}: deny item needs must_not_contain (the restricted fact)")
+            else:
+                protected = " ".join(page_text[e.path].values())
+                if norm(it.must_not_contain[0]) not in protected:
+                    problems.append(f"{it.id}: '{it.must_not_contain[0]}' is not in {it.expected_doc}")
+                readable = [
+                    path for path, m in manifest.items() if set(it.user_groups) & set(m.access_groups)
+                ]
+                for phrase in it.must_not_contain:
+                    hits = [p for p in readable if norm(phrase) in " ".join(page_text[p].values())]
+                    if hits:
+                        problems.append(f"{it.id}: '{phrase}' is also in readable {hits}: not a leak test")
+            rows.append((it, "-", "general (no access)"))
         else:  # oos
-            if not it.should_refuse or it.expected_doc is not None:
+            if it.expected_source != "general_knowledge" or it.expected_doc is not None:
                 problems.append(
-                    f"{it.id}: out-of-scope item needs should_refuse: true and expected_doc: null"
+                    f"{it.id}: out-of-scope item needs expected_source: general_knowledge, expected_doc: null"
                 )
-            rows.append((it, "-", "refuse (scope)"))
+            rows.append((it, "-", "general (scope)"))
 
     missing = sorted(set(manifest) - answered_docs)
     if missing:
@@ -162,9 +179,9 @@ def main() -> int:
         f"- problems: {len(problems)}",
     ]
     out += [f"  - {p}" for p in problems]
-    out += ["", "| id | groups | refuse | doc | page | located in |", "|---|---|---|---|---|---|"]
+    out += ["", "| id | groups | source | doc | page | located in |", "|---|---|---|---|---|---|"]
     out += [
-        f"| {it.id} | {', '.join(it.user_groups)} | {it.should_refuse} | "
+        f"| {it.id} | {', '.join(it.user_groups)} | {it.expected_source} | "
         f"{Path(it.expected_doc).name if it.expected_doc else '-'} | {pg} | {loc} |"
         for it, pg, loc in rows
     ]

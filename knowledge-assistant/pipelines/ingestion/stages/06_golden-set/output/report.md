@@ -26,9 +26,9 @@ date: 2026-12-06
 |---|---|---|
 | `skat-*` answerable, SKAT PDF | 7 | pages 1, 2, 3, 9, 9, 10, 17 |
 | `syn-*` answerable, synthetic docs | 7 | every synthetic doc covered; `syn-03` = a compliance caller reading a trading-desk doc |
-| `deny-*` access refusals | 4 | caller's groups do not overlap the doc's labels (verified against the manifest) |
+| `deny-*` no access (labelled general answer since D27) | 4 | caller's groups do not overlap the doc's labels (verified against the manifest) |
 | `oos-*` out of scope | 2 | weather, restaurant |
-| **Total** | **20** | 14 answerable, 6 should_refuse |
+| **Total** | **20** | 14 `documents`, 6 `general_knowledge` (re-signed after D27, 2026-12-06) |
 
 Script pre-check: `.venv/bin/python _tools/check_golden.py` -> `pass` (attempt 1), 0 problems. Every evidence
 quote is on its expected page in the cleaned parse, inside a chunk covering that page; `also_on_pages` equals

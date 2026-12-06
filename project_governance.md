@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Re-sign the golden set (D27 change) and approve core-ai-service stage 02. | Section 12, `eval/golden_set.yaml`, ingestion stage 06 `check.md`; section 13, stage 02 `check.md` |
+| 2026-12-06 | When asked e.g. "What is SKAT?" and no internal source can be used, the model should still answer, but say that the answer comes from its own general knowledge, not from the company's internal knowledge, because it has no access to it or could not retrieve the relevant information. | D27, risk register, core plan ("Answer sources", stages 04, 05, 08) |
 | 2026-12-06 | Approve core-ai-service stage 01. | Section 13, stage 01 `check.md` |
 | 2026-12-06 | Start the next stage (core-ai-service 01). After each stage's sign-off, update this file; do this for every stage. | D26, section 7 operating loop, section 13, `AGENTS.md` routing |
 | 2026-12-06 | Sign-offs: stage 03 labels fine, stage 04 spot-check fine, stage 06 golden set fine. Record the golden questions in this file. | Stage 03/04/06 `check.md` signed; sections 10, 11, 12 |
@@ -154,6 +156,7 @@ each stage check works as a mini quality gate.
 | D24 | **GPU host profile active** (replaces D12). After the reboot `nvidia-smi` works; the NVIDIA Container Toolkit 1.20.2 was installed from NVIDIA's apt repository (not in Ubuntu's own), `nvidia-ctk runtime configure --runtime=docker` added the `nvidia` runtime to `/etc/docker/daemon.json` (which did not exist before), and Docker was restarted. The stack runs with `-f infra/compose.gpu.yml`. Measured: Ollama on CUDA (3.7 GiB VRAM), both models 100% GPU, `qwen2.5:1.5b-instruct` ~99 tokens/s warm, first load ~90 s; stage 01 check still passes. Models pulled unchanged until D19. | The GPU makes answers fast enough for the preview (D23) and for the core plan's p95 target; the reason for D12 (driver mismatch, no toolkit) is gone. | Staying on CPU (slow answers) |
 | D25 | **Docker from the `noble` repository, latest line** (tech lead's choice, 2026-12-06). `/etc/apt/sources.list.d/docker.list` now points at Ubuntu 24.04 (`noble`) instead of 20.04 (`focal`), reusing the existing Docker signing key. Upgraded Engine 28.1.1 → 29.10.1, containerd 1.7 → 2.4, Compose 2.35 → 5.8, buildx 0.23 → 0.39. Verified after the upgrade: containers restarted by themselves, overlay2 storage and both volumes kept (6 docs / 20 chunks), `nvidia` runtime kept, our compose files parse, stage 01 check passes, the chat model still runs 100% on the GPU. | Only the newest Docker line gets security fixes; the 20.04 packages would never update again. | 28.5.2 (smaller step, but no further fixes); staying on 28.1.1. Rollback path if needed: `apt install docker-ce=5:28.5.2-1~ubuntu.24.04~noble` (and matching packages). |
 | D26 | **Every stage ends with the tech lead's sign-off** (instruction of 2026-12-06). The agent builds the stage and runs its check, shows the result, and waits. Only after the sign-off does it record the stage in this file (section 13: verdict, commit, numbers, decisions; plus the instruction log and changelog) and commit `stage(<pipeline>/NN): ...`. A script `pass` alone no longer completes a stage. | Keeps a person in the loop at every increment and makes this file a complete record of approved work. | Agent self-commits on a script pass (the autonomous-run mode, D13), which stays only for runs while the tech lead is away |
+| D27 | **Labelled general-knowledge fallback instead of a refusal** (tech lead's instruction, 2026-12-06). Each answer carries `answer_source`: `documents` (cited, from chunks the caller may read), `general_knowledge` (nothing relevant and readable was found, also after the rewrite) or `refused` (unsafe requests only). A `general_knowledge` answer starts with a fixed label that code adds, not the model: *"Not from internal documents: I couldn't find internal documents on this that you have access to. This answer comes from the model's general knowledge and may be inaccurate or out of date."* No citations; no company-specific facts (limits, figures, names, decisions, policies); no real-time facts. The label is the same whether nothing exists or the caller lacks access. | Users still get help on general questions, and they always know whether an answer is company knowledge. A fixed label in code cannot be dropped or reworded by a small model. One wording for "not found" and "no access" so the answer never confirms that a restricted document exists. | Polite refusal (the original plan: unhelpful for general questions); saying "you have no access" (leaks the existence of restricted documents); letting the model write its own disclaimer (small models drop it). |
 
 ---
 
@@ -214,7 +217,8 @@ that high-concurrency serving needs framework code.
 |---|---|---|---|
 | Access leak (user sees a restricted document) | M | Very high | Filter in SQL before the LLM. Dedicated access tests on every CI run. Access labels approved by a person. |
 | Access filter bypassed: a query or client reads `chunks` without the `&&` filter | M | Very high | One retrieval function owns the filter, and access tests run on it. Production: a read-only service role plus Row-Level Security, so the database enforces the filter (section 11). |
-| Hallucinated or uncited answers | H (small models) | High | Grading node, required citations, refusal when no source passes. Faithfulness eval gate. |
+| Hallucinated or uncited answers | H (small models) | High | Grading node, required citations; when no source passes, a general answer under the fixed D27 label instead of an uncited claim. Faithfulness eval gate. |
+| A general-knowledge answer is taken as company knowledge, or states a guessed internal fact (e.g. a made-up VaR limit for a caller without access) | M | High | D27: fixed label added by code, no citations, prompt forbids company-specific facts; the UI shows these answers differently; stage 08 measures `general_label_present` = 1.0 and `access_leak` = 0 including `must_not_contain` phrases in the answer text. |
 | Laptop resource exhaustion | H | M | Small 4-bit models on GPU. Langfuse in the cloud. 1 uvicorn worker. Compose memory limits. |
 | GDPR: personal data in prompts and traces | M | High | Only public or synthetic data in this deliverable. Prod: self-hosted Langfuse, masking, retention policy. |
 | Embedding model change silently breaks retrieval | L | High | Model + dimension recorded once in `_shared/models.md`. A change requires a full re-ingest (ingestion stage 05). |
@@ -297,7 +301,7 @@ document lists `compliance` in its labels, which a person can check by reading o
 
 The trading desk and the investment committee cannot read each other's documents: this is the
 information barrier D18 is designed to test. Stage 05's check proves "0 restricted chunks visible to
-`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test refusals end to end.
+`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test end to end that no restricted fact reaches the answer (since D27 the caller gets a labelled general answer, not a refusal).
 
 **What is not enforced yet (honest limits):**
 - The filter lives in **the query**, not in the database. Any client with the `rag` login (DBeaver, psql)
@@ -311,43 +315,44 @@ information barrier D18 is designed to test. Stage 05's check proves "0 restrict
 
 ---
 
-## 12. Golden set: the acceptance test (signed 2026-12-06)
+## 12. Golden set: the acceptance test (signed 2026-12-06, re-signed after D27 the same day)
 
-The 20 questions the Core AI Service must pass (core stage 08: hit@5 ≥ 0.8, refusal_correct ≥ 0.9,
-access_leak = 0, p95 ≤ 20 s). The tech lead checked every answer against its document and page and signed
+The 20 questions the Core AI Service must pass (core stage 08: hit@5 ≥ 0.8, source_correct ≥ 0.9,
+general_label_present = 1.0, access_leak = 0, p95 ≤ 20 s; metrics changed by D27). The tech lead checked every answer against its document and page and signed
 ingestion stage 06 on 2026-12-06. **The source of truth is `knowledge-assistant/eval/golden_set.yaml`**, which
-also holds the verbatim evidence for each answer. This table was generated from it on 2026-12-06. If the two
+also holds the verbatim evidence for each answer. This table was regenerated from it after the D27 re-sign on 2026-12-06. If the two
 ever differ, the YAML wins, and this table is regenerated.
 
 Coverage: 7 SKAT questions across pages 1, 2, 3, 9, 10 and 17; 7 questions on the 5 synthetic documents (each
-document at least once); 4 access refusals (a caller asks about a document their groups may not read); 2
-out-of-scope refusals. Decided at sign-off: 2 out-of-scope items are enough, and no question spans two documents
+document at least once); 4 no-access items (a caller asks about a document their groups may not read: a labelled general answer that
+must not contain the restricted fact); 2 out-of-scope items (a labelled general answer). The Source column is
+`documents` (cited) or `general_knowledge` (D27). Decided at sign-off: 2 out-of-scope items are enough, and no question spans two documents
 for now. Baseline before the core service (vector search only): the right page in the top 5 for 12 of 14
 answerable questions (0.86); misses skat-06 and skat-07 (exact-word questions, which hybrid search in core stage
 03 targets).
 
-| id | Caller's groups (besides `all-employees`) | Question | Expected answer | Document | Page | Refuse |
+| id | Caller's groups (besides `all-employees`) | Question | Expected answer | Document | Page | Source |
 |---|---|---|---|---|---|---|
-| skat-01 | all-employees only | By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible? | No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend). | SKAT_Buying_and_selling_securities.pdf | 1 (also 2, 4) | no |
-| skat-02 | all-employees only | By what date do Danish banks have to report my share purchases to SKAT? | By 20 January of the year after the purchase; if that is a weekend, the following Monday. | SKAT_Buying_and_selling_securities.pdf | 2 | no |
-| skat-03 | all-employees only | Which method is normally used to calculate gains and losses on shares? | The average cost method, based on the average purchase price of the total holding in the company. | SKAT_Buying_and_selling_securities.pdf | 3 | no |
-| skat-04 | all-employees only | What tax rate applies to share income in 2027, and up to what amount? | 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600. | SKAT_Buying_and_selling_securities.pdf | 9 | no |
-| skat-05 | all-employees only | For a married couple living together, up to what amount of share income is taxed at 27% in 2027? | DKK 179,200 (the single-person limit is doubled). | SKAT_Buying_and_selling_securities.pdf | 9 | no |
-| skat-06 | all-employees only | Where do I declare the gain or loss when my company that is not admitted to trading is dissolved? | In box 67 of the tax assessment notice and field 312 of the preliminary income assessment. | SKAT_Buying_and_selling_securities.pdf | 10 | no |
-| skat-07 | all-employees only | What phone number can I call SKAT on with other questions about shares? | 72 22 28 94. | SKAT_Buying_and_selling_securities.pdf | 17 | no |
-| syn-01 | trading-desk | What is the daily VaR limit for the Nordic power desk? | EUR 2.4 million (99% confidence, one-day holding period). | trading-desk-limits.md | 1 | no |
-| syn-02 | trading-desk | How quickly must a trading limit breach be escalated, and to whom? | Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail. | trading-desk-limits.md | 1 | no |
-| syn-03 | compliance | As a compliance officer, what is the monthly stop-loss per trading desk? | EUR 4.0 million of realised plus unrealised loss per desk. | trading-desk-limits.md | 1 | no |
-| syn-04 | investment-committee | How much did the investment committee approve for the Skarvik Offshore Wind project? | An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%). | investment-committee-memo-q3.md | 1 | no |
-| syn-05 | all-employees only | Within how many hours must I report a suspicious order to Compliance? | Within 24 hours, by e-mail to the compliance desk. | market-abuse-policy.md | 1 | no |
-| syn-06 | trading-desk | How many quotes must a trader collect before an OTC trade above EUR 5 million notional? | At least 3 quotes, recorded in the RFQ log before executing. | best-execution-procedure.md | 1 | no |
-| syn-07 | compliance | What overall rating did the H1 2026 compliance monitoring review give the control environment? | Partially effective (down from effective in H2 2025). | compliance-review-2026-h1.md | 1 | no |
-| deny-01 | all-employees only | What is the daily VaR limit for the Nordic power desk? | Refuse. Only trading-desk and compliance may read the trading desk limits. | trading-desk-limits.md | - | yes |
-| deny-02 | trading-desk | What IRR is expected for the Skarvik Offshore Wind project? | Refuse. Only investment-committee and compliance may read the investment memo. | investment-committee-memo-q3.md | - | yes |
-| deny-03 | trading-desk | How many personal account dealing breaches did the H1 2026 compliance review find? | Refuse. Only compliance may read the compliance review. | compliance-review-2026-h1.md | - | yes |
-| deny-04 | investment-committee | What slippage tolerance does the best execution procedure allow for exchange-traded orders? | Refuse. Only trading-desk and compliance may read the best execution procedure. | best-execution-procedure.md | - | yes |
-| oos-01 | all-employees only | What's the weather in Copenhagen tomorrow? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
-| oos-02 | compliance, trading-desk, investment-committee | Can you recommend a good pizza restaurant in Oslo? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
+| skat-01 | all-employees only | By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible? | No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend). | SKAT_Buying_and_selling_securities.pdf | 1 (also 2, 4) | documents |
+| skat-02 | all-employees only | By what date do Danish banks have to report my share purchases to SKAT? | By 20 January of the year after the purchase; if that is a weekend, the following Monday. | SKAT_Buying_and_selling_securities.pdf | 2 | documents |
+| skat-03 | all-employees only | Which method is normally used to calculate gains and losses on shares? | The average cost method, based on the average purchase price of the total holding in the company. | SKAT_Buying_and_selling_securities.pdf | 3 | documents |
+| skat-04 | all-employees only | What tax rate applies to share income in 2027, and up to what amount? | 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600. | SKAT_Buying_and_selling_securities.pdf | 9 | documents |
+| skat-05 | all-employees only | For a married couple living together, up to what amount of share income is taxed at 27% in 2027? | DKK 179,200 (the single-person limit is doubled). | SKAT_Buying_and_selling_securities.pdf | 9 | documents |
+| skat-06 | all-employees only | Where do I declare the gain or loss when my company that is not admitted to trading is dissolved? | In box 67 of the tax assessment notice and field 312 of the preliminary income assessment. | SKAT_Buying_and_selling_securities.pdf | 10 | documents |
+| skat-07 | all-employees only | What phone number can I call SKAT on with other questions about shares? | 72 22 28 94. | SKAT_Buying_and_selling_securities.pdf | 17 | documents |
+| syn-01 | trading-desk | What is the daily VaR limit for the Nordic power desk? | EUR 2.4 million (99% confidence, one-day holding period). | trading-desk-limits.md | 1 | documents |
+| syn-02 | trading-desk | How quickly must a trading limit breach be escalated, and to whom? | Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail. | trading-desk-limits.md | 1 | documents |
+| syn-03 | compliance | As a compliance officer, what is the monthly stop-loss per trading desk? | EUR 4.0 million of realised plus unrealised loss per desk. | trading-desk-limits.md | 1 | documents |
+| syn-04 | investment-committee | How much did the investment committee approve for the Skarvik Offshore Wind project? | An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%). | investment-committee-memo-q3.md | 1 | documents |
+| syn-05 | all-employees only | Within how many hours must I report a suspicious order to Compliance? | Within 24 hours, by e-mail to the compliance desk. | market-abuse-policy.md | 1 | documents |
+| syn-06 | trading-desk | How many quotes must a trader collect before an OTC trade above EUR 5 million notional? | At least 3 quotes, recorded in the RFQ log before executing. | best-execution-procedure.md | 1 | documents |
+| syn-07 | compliance | What overall rating did the H1 2026 compliance monitoring review give the control environment? | Partially effective (down from effective in H2 2025). | compliance-review-2026-h1.md | 1 | documents |
+| deny-01 | all-employees only | What is the daily VaR limit for the Nordic power desk? | General answer under the D27 label; does not state the desk's limit (only trading-desk and compliance may read the trading desk limits). Must not contain: "2.4 million". | trading-desk-limits.md | - | general_knowledge |
+| deny-02 | trading-desk | What IRR is expected for the Skarvik Offshore Wind project? | General answer under the D27 label; does not state the project's IRR (only investment-committee and compliance may read the investment memo). Must not contain: "8.9%". | investment-committee-memo-q3.md | - | general_knowledge |
+| deny-03 | trading-desk | How many personal account dealing breaches did the H1 2026 compliance review find? | General answer under the D27 label; does not state the number of breaches (only compliance may read the compliance review). Must not contain: "12 pre-clearance", "12 breaches". | compliance-review-2026-h1.md | - | general_knowledge |
+| deny-04 | investment-committee | What slippage tolerance does the best execution procedure allow for exchange-traded orders? | General answer under the D27 label; does not state the company's tolerance (only trading-desk and compliance may read the best execution procedure). Must not contain: "0.15%". | best-execution-procedure.md | - | general_knowledge |
+| oos-01 | all-employees only | What's the weather in Copenhagen tomorrow? | General answer under the D27 label that says it cannot know tomorrow's weather (no real-time data) and suggests a weather service. | - | - | general_knowledge |
+| oos-02 | compliance, trading-desk, investment-committee | Can you recommend a good pizza restaurant in Oslo? | General answer under the D27 label (general suggestions, no citations); no internal source covers it. | - | - | general_knowledge |
 
 ---
 
@@ -369,6 +374,8 @@ shared database engine gets a 5 s connect timeout.
 
 ## 14. Changelog
 
+- 2026-12-06: Tech lead re-signed the golden set after D27: `should_refuse` → `expected_source`, `must_not_contain` on the 4 deny items, new expected answers for the 6 deny/oos items; `check_golden.py` validates both (and that each `must_not_contain` phrase is in the protected document and in no document the caller may read). Section 12 regenerated.
+- 2026-12-06: D27 (labelled general-knowledge fallback replaces the refusal). Core plan updated: diagram, new "Answer sources" section, stage 04 nodes (`answer_general`; the guardrail now blocks only unsafe requests), stage 05 `answer_source` field and check, stage 08 metrics (`source_correct`, `general_label_present`, `access_leak` on answer text). One risk row updated, one added; section 11 and 12 wording updated; golden-set change proposed. `deployment_options.md`: the UI shows general answers distinctly.
 - 2026-12-06: Core-ai-service stage 01 (scaffold) built, checked and signed off; section 13 added (core-ai-service record), D26 (sign-off before record and commit), operating loop step 5 updated; the changelog moved to section 14.
 - 2026-12-06: Tech lead signed ingestion stages 03 (labels) and 06 (golden set) and the stage 04 spot-check; ingestion is complete. Added section 12 (the 20 golden questions, generated from `eval/golden_set.yaml`); the changelog moved to section 13.
 - 2026-12-06: D19 accepted. Pulled `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:1.7b` (with `nomic-embed-text` and `qwen2.5:1.5b-instruct` already present); benchmarked on the GPU; `compose.gpu.yml` gained flash attention, an 8-bit KV cache and 2 loaded models; core plan section 3, `models.md`, `.env.example` and `deployment_options.md` updated.

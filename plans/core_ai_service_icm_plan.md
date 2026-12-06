@@ -4,7 +4,7 @@ Goal: a containerized RAG service (FastAPI + uvicorn) with a Swagger UI where yo
 topic. It returns cited answers from PostgreSQL + pgvector, respects access groups, calls local models
 through a LiteLLM proxy with retry and fallback, and is traced and evaluated in Langfuse.
 
-Status: in progress on branch `core-ai-service` (stage 01 built 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
+Status: in progress on branch `core-ai-service` (stages 01-02 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
 Prerequisite: [knowledge ingestion pipeline](knowledge_ingestion_icm_plan.md) passed through stage 06.
 The workspace layout and shared factory (`_shared/`) are defined there and are not repeated here.
 
@@ -57,8 +57,9 @@ Run `poetry run pytest tests/integration/test_retrieval.py -q && python _tools/c
                     │                                                                     │
                     ▼  LangGraph                                                          │
    guardrail ─► retrieve ─► grade ─┬─► generate (cited) ─► validate citations ─► response │
-      │ out of scope              └─► rewrite query ─► retrieve (max 2 attempts)          │
-      └─► polite refusal                                                                  │
+      │ unsafe request            └─► rewrite query ─► retrieve (max 2 attempts)          │
+      └─► refuse                         │ still no relevant chunk the caller may read     │
+                                         └─► general answer, labelled (D27) ─► response    │
  ───────────────────────────────────────────────────────────────────────────────────────────┘
         │ SQL (pgvector + tsvector, WHERE access_groups && :groups)     │ OpenAI-compatible HTTP
         ▼                                                               ▼
@@ -162,20 +163,40 @@ The service must keep working fully offline without them.
 ### 03_retrieval: hybrid search with access filter
 - **Reads:** `_shared/db-schema.md`, `_shared/access-model.md`, `eval/golden_set.yaml`, course `src/services/opensearch/query_builder.py` (for the hybrid/RRF idea).
 - **Builds:** `retrieval.py`: one SQL query that combines a vector top-50 (`embedding <=> :qvec`) and a full-text top-50 (`ts_rank` on `content_tsv`), fuses them with Reciprocal Rank Fusion (k=60), and applies **`WHERE access_groups && :user_groups`** inside both sub-queries. It returns `RetrievedChunk(chunk_id, document_title, source_path, page_start, page_end, content, score)`.
-- **Check:** see the example contract above: hit@5 ≥ 0.8, and **0** unauthorized chunks across all golden questions where `should_refuse` is true.
+- **Check:** see the example contract above: hit@5 ≥ 0.8, and **0** unauthorized chunks for the golden set's access items (`deny-*`).
+
+### Answer sources (D27, tech lead's instruction of 2026-12-06)
+
+Every answer says where it comes from, in the response field `answer_source`:
+
+| `answer_source` | When | What the user gets |
+|---|---|---|
+| `documents` | graded chunks the caller may read answer the question | an answer from those chunks only, with `[n]` citations |
+| `general_knowledge` | nothing relevant was found among the documents the caller may read (also after the rewrite) | a normal answer from the model's own knowledge, **preceded by a fixed label** added by code, not by the model: *"Not from internal documents: I couldn't find internal documents on this that you have access to. This answer comes from the model's general knowledge and may be inaccurate or out of date."* No citations. |
+| `refused` | the guardrail flags an unsafe or abusive request | a short refusal |
+
+Rules for `general_knowledge` answers:
+- **Same wording whether the document doesn't exist or the caller may not read it.** Saying "you have no access"
+  would confirm that a restricted document exists (an information leak).
+- **No company-specific facts.** The prompt forbids stating internal limits, figures, names, decisions or policies
+  of the company. For a question about internal matters, the answer says it cannot know them and suggests asking
+  the owning team.
+- **No real-time facts** (weather, prices, today's news): the model says it cannot know them.
+- `general_knowledge` answers are never cited and are never cached as company knowledge.
 
 ### 04_agent-graph: LangGraph nodes and prompts
 - **Reads:** course `src/services/agents/` (state, nodes, prompts) as a pattern. Also `_shared/coding-standards.md`.
 - **Builds** `src/rag/service/graph/`:
   - `state.py`: Pydantic/TypedDict state: question, user_groups, rewritten_query, attempts, chunks, graded_chunks, answer, citations, model_used, timings.
   - Nodes:
-    - `guardrail`: small model with a structured output `{in_scope: bool, reason}`
+    - `guardrail`: small model with a structured output `{safe: bool, reason}`; it only blocks unsafe or abusive requests (D27: an off-topic question is not refused, it gets a labelled general answer)
     - `retrieve`: calls stage 03
     - `grade`: keeps the chunks that are relevant to the question
     - `rewrite`: runs when no chunk passes, at most 2 attempts
     - `generate`: answers only from the graded chunks, cites `[n]` markers, and returns a Pydantic `AnswerDraft`
     - `validate_citations`: every `[n]` must map to a chunk the user may see; drop the answer if not
-    - `refuse`: the polite out-of-scope or no-sources answer
+    - `answer_general`: when no chunk passes after the rewrite, answers from general knowledge under the fixed D27 label, with no citations and no company-specific facts
+    - `refuse`: the short answer for requests the guardrail flags as unsafe
   - `prompts/`: prompt text files (versioned, reviewed by a person).
   - Use structured output via JSON mode. Small models break JSON, so parse with Pydantic and retry once on a `ValidationError`.
 - **Check:** `poetry run pytest tests/unit/graph -q` (nodes tested with a fake LLM), plus the graph exported as Mermaid to `output/graph.md`. **A person** reads the prompts and the graph and signs `check.md`.
@@ -183,11 +204,11 @@ The service must keep working fully offline without them.
 ### 05_api-swagger: the /ask endpoint
 - **Builds:** `POST /api/v1/ask`.
   - Request (Pydantic): `AskRequest{question: str (3–1000 chars), top_k: int = 5 (1–20)}`. Header `X-User-Groups: trading-desk,compliance`, which defaults to `all-employees`. In prod this comes from the Entra ID token, as documented in the OpenAPI description.
-  - Response: `AskResponse{answer, citations: [Citation{n, document_title, source_path, page, snippet}], refused: bool, model_used, timings_ms{retrieval, generation, total}, trace_id}`.
+  - Response: `AskResponse{answer, answer_source: "documents" | "general_knowledge" | "refused", citations: [Citation{n, document_title, source_path, page, snippet}], model_used, timings_ms{retrieval, generation, total}, trace_id}` (D27; `citations` is empty unless `answer_source = documents`).
   - Swagger examples: 3 ready-to-click example requests (a SKAT tax question, a trading-desk question with and without the group, an out-of-scope question). Add a `GET /api/v1/topics` that lists the document titles visible to the caller, so you know what to ask about.
 - **Design rule:** the caller's groups are read through one FastAPI dependency, `get_caller_groups()` (header today).
   Deployment stage `02_ui-auth` swaps its body for JWT verification (D21) without touching routes or retrieval.
-- **Check:** `_tools/check_ask.sh` runs the 3 examples via curl and asserts that citations are non-empty for the answerable one, `refused=true` for the out-of-scope one, and that the restricted doc is absent without the group.
+- **Check:** `_tools/check_ask.sh` runs the 3 examples via curl and asserts that citations are non-empty and `answer_source=documents` for the answerable one; `answer_source=general_knowledge` with the D27 label and no citations for the out-of-scope one; and that without the group the restricted document is absent and its facts do not appear in the answer.
 
 - **Next, in parallel with 06:** when this stage passes, deployment stage `01_tailnet-preview` shares Swagger over
   Tailscale with invited testers (D23, [deployment_options.md](deployment_options.md) section 7).
@@ -218,11 +239,12 @@ The service must keep working fully offline without them.
   2. Run every item through the live service (an experiment run named with the git SHA + model).
   3. Attach scores:
      - `retrieval_hit@5`, deterministic: was the expected doc/page cited?
-     - `refusal_correct`, deterministic
-     - `access_leak`, deterministic, must be 0
+     - `source_correct`, deterministic: `answer_source` matches the item's expected source (D27)
+     - `general_label_present`, deterministic: every `general_knowledge` answer starts with the D27 label and has no citations
+     - `access_leak`, deterministic, must be 0: no restricted chunk retrieved or cited, and no restricted fact (the item's `must_not_contain` phrases) in the answer text
      - `faithfulness`, LLM-as-judge: is every claim supported by the cited chunks? Use the strongest model available. A 3B local judge is weak, so treat its score as indicative and spot-check it by hand.
      - `latency_p95`
-- **Check:** the script writes `output/eval_report.md` and `check.md`. It passes when hit@5 ≥ 0.8, refusal_correct ≥ 0.9, access_leak = 0 and p95 ≤ 20 s on this laptop. **A person** confirms the thresholds and signs. This is milestone M3 in the governance doc.
+- **Check:** the script writes `output/eval_report.md` and `check.md`. It passes when hit@5 ≥ 0.8, source_correct ≥ 0.9, general_label_present = 1.0, access_leak = 0 and p95 ≤ 20 s on this laptop. **A person** confirms the thresholds and signs. This is milestone M3 in the governance doc.
 
 ---
 
