@@ -22,6 +22,7 @@ Do NOT load: the database, the embedding code, the core-ai-service plan beyond i
 
 ## Outputs
 - `eval/golden_set.yaml`
+- `script_check.md` -> `output/` (the script pre-check verdict and question table)
 - `report.md` -> `output/` (counts by type, the question table)
 
 ## Check
