@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     max_retrieval_attempts: int = 2  # the first search + at most one rewritten search
     max_generate_attempts: int = 2  # a second try when the citations don't check out
 
+    # /ask (core-ai-service stage 05): graphs running at once; the GPU serves one model call at a time anyway
+    ask_max_concurrent: int = 2
+    ask_queue_timeout_s: float = 30.0  # waiting longer than this -> 503 busy
+
     @property
     def database_url(self) -> str:
         return (

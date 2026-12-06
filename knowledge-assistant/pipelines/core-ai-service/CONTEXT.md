@@ -14,7 +14,7 @@ orchestrates the build.
 | [02_model-gateway](stages/02_model-gateway/CONTEXT.md) | LiteLLM chat aliases (D19), retries, fallbacks, app LLM client | script `_tools/check_fallback.py` (fallback drill) |
 | [03_retrieval](stages/03_retrieval/CONTEXT.md) | hybrid search (vector + IDF-weighted keywords, RRF) + access filter | script `_tools/check_retrieval.py` (golden hit@5, leak probes) |
 | [04_agent-graph](stages/04_agent-graph/CONTEXT.md) | LangGraph steps, prompts, structured outputs, D27 answer sources | script `_tools/check_graph.py` + **person** reviews prompts |
-| 05_api-swagger | `/ask`, schemas, Swagger examples; then deployment `01_tailnet-preview` (D23) | script |
+| [05_api-swagger](stages/05_api-swagger/CONTEXT.md) | `/ask`, `/topics`, schemas, Swagger examples; then deployment `01_secure-hosting` (D29) | script `_tools/check_ask.py` |
 | 06_tracing | Langfuse spans and latencies | script |
 | 07_tests-ci | pytest suite, ruff, GitHub Actions, pre-commit | script |
 | 08_evals | Langfuse experiment on the golden set | script + **person** signs thresholds |

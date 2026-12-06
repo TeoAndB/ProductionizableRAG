@@ -4,7 +4,7 @@ Goal: a containerized RAG service (FastAPI + uvicorn) with a Swagger UI where yo
 topic. It returns cited answers from PostgreSQL + pgvector, respects access groups, calls local models
 through a LiteLLM proxy with retry and fallback, and is traced and evaluated in Langfuse.
 
-Status: in progress on branch `core-ai-service` (stages 01-04 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
+Status: in progress on branch `core-ai-service` (stages 01-05 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
 Prerequisite: [knowledge ingestion pipeline](knowledge_ingestion_icm_plan.md) passed through stage 06.
 The workspace layout and shared factory (`_shared/`) are defined there and are not repeated here.
 
@@ -136,7 +136,7 @@ The service must keep working fully offline without them.
 | `02_model-gateway` | LiteLLM chat aliases, retries, fallbacks, app LLM client | script (fallback drill) |
 | `03_retrieval` | Hybrid search + access filter | script |
 | `04_agent-graph` | LangGraph nodes, prompts, Pydantic structured outputs | tests + **person** reviews prompts |
-| `05_api-swagger` | `/ask` endpoint, schemas, Swagger examples (then deployment `01_tailnet-preview`, D23) | script |
+| `05_api-swagger` | `/ask` endpoint, schemas, Swagger examples (then deployment `01_secure-hosting`, D29) | script |
 | `06_tracing` | Langfuse spans and latencies per request | script |
 | `07_tests-ci` | Pytest suite, ruff, GitHub Actions, pre-commit | script |
 | `08_evals` | Langfuse dataset + experiment on the golden set | script + **person** signs thresholds |
@@ -207,11 +207,12 @@ Rules for `general_knowledge` answers:
   - Response: `AskResponse{answer, answer_source: "documents" | "general_knowledge" | "refused", citations: [Citation{n, document_title, source_path, page, snippet}], model_used, timings_ms{retrieval, generation, total}, trace_id}` (D27; `citations` is empty unless `answer_source = documents`).
   - Swagger examples: 3 ready-to-click example requests (a SKAT tax question, a trading-desk question with and without the group, an out-of-scope question). Add a `GET /api/v1/topics` that lists the document titles visible to the caller, so you know what to ask about.
 - **Design rule:** the caller's groups are read through one FastAPI dependency, `get_caller_groups()` (header today).
-  Deployment stage `02_ui-auth` swaps its body for JWT verification (D21) without touching routes or retrieval.
+  Outside `APP_ENV=dev` the header is ignored and a request without a logged-in session gets 401; deployment stage
+  `01_secure-hosting` fills in the session login (D29), and `02_multi-user` a JWT (D21), without touching routes or retrieval.
 - **Check:** `_tools/check_ask.sh` runs the 3 examples via curl and asserts that citations are non-empty and `answer_source=documents` for the answerable one; `answer_source=general_knowledge` with the D27 label and no citations for the out-of-scope one; and that without the group the restricted document is absent and its facts do not appear in the answer.
 
-- **Next, in parallel with 06:** when this stage passes, deployment stage `01_tailnet-preview` shares Swagger over
-  Tailscale with invited testers (D23, [deployment_options.md](deployment_options.md) section 7).
+- **Next, in parallel with 06:** when this stage passes, deployment stage `01_secure-hosting` puts a login page and
+  the hardened stack behind `tailscale serve` for the tech lead's phone (D29, [deployment_options.md](deployment_options.md) section 7).
 
 ### 06_tracing: Langfuse spans and latencies
 - **Reads:** course `src/services/langfuse/tracer.py`.

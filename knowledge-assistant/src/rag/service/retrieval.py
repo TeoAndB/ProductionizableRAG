@@ -149,3 +149,14 @@ def retrieve(
         out.append(RetrievedChunk(**{key: r[key] for key in RetrievedChunk.model_fields}))
     logger.info("retrieved %d chunks for groups %s", len(out), groups)
     return out
+
+
+_TITLES_SQL = text(
+    "SELECT DISTINCT title FROM documents WHERE access_groups && :groups ORDER BY title"
+).bindparams(bindparam("groups", type_=ARRAY(Text)))
+
+
+def visible_titles(user_groups: Iterable[str] | None, *, engine: Engine | None = None) -> list[str]:
+    """Titles of the documents `user_groups` may read (same filter as retrieval, kept in this module)."""
+    with (engine or get_engine()).connect() as conn:
+        return list(conn.execute(_TITLES_SQL, {"groups": normalize_groups(user_groups)}).scalars())
