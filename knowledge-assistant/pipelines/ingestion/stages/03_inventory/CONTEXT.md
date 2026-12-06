@@ -20,14 +20,15 @@ Do NOT load: the PDF's full text (title and page count are enough), chunking rul
    - `market-abuse-policy.md` -> `[all-employees]`
    - `best-execution-procedure.md` -> `[trading-desk, compliance]`
    - `compliance-review-2026-h1.md` -> `[compliance]` (tests the compliance-only label)
-3. Run `.venv/bin/python _tools/build_manifest.py` to write `data/manifest.yaml`: one entry per raw file
-   (`path`, `title`, `source_type`, `department`, `access_groups`, `sha256`, `language`, `is_synthetic`).
-   Labels come from `_tools/manifest_labels.yaml` (the human-editable decision); hashes are computed.
-   The SKAT PDF -> `department: tax`, `access_groups: [all-employees]`.
-4. Write the docs x groups table into the report.
+3. Write the labels, the human decision, into `data/labels.yaml` (one entry per raw file: `department`,
+   `access_groups`, `language`). The SKAT PDF -> `department: tax`, `access_groups: [all-employees]`.
+4. Run `.venv/bin/python _tools/build_manifest.py` to generate `data/manifest.yaml` (never hand-edited):
+   one entry per raw file (`path`, `title`, `source_type`, `department`, `access_groups`, `sha256`,
+   `language`, `is_synthetic`). Titles come from PDF metadata / markdown frontmatter; hashes are computed.
+5. Write the docs x groups table into the report.
 
 ## Outputs
-- `data/manifest.yaml`
+- `data/labels.yaml` (human-edited), `data/manifest.yaml` (generated)
 - `report.md` -> `output/` (table of docs x groups)
 
 ## Check

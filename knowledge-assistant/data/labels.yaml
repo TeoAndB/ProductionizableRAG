@@ -1,0 +1,29 @@
+# Access labels: the human decision (GDPR/RBAC) for every raw document. One home for labels.
+# Edited by people; approved by the tech lead in ingestion stage 03 (see pipelines/ingestion/stages/03_inventory/).
+# data/manifest.yaml is GENERATED from this file + the raw files by _tools/build_manifest.py.
+# Groups must exist in _shared/access-model.md. Every restricted doc also lists `compliance` (rule 3 there).
+documents:
+  SKAT_Buying_and_selling_securities.pdf:
+    department: tax
+    access_groups: [all-employees]
+    language: en
+  synthetic/trading-desk-limits.md:
+    department: market-risk
+    access_groups: [trading-desk, compliance]
+    language: en
+  synthetic/investment-committee-memo-q3.md:
+    department: finance
+    access_groups: [investment-committee, compliance]
+    language: en
+  synthetic/market-abuse-policy.md:
+    department: compliance
+    access_groups: [all-employees]
+    language: en
+  synthetic/best-execution-procedure.md:
+    department: trading
+    access_groups: [trading-desk, compliance]
+    language: en
+  synthetic/compliance-review-2026-h1.md:
+    department: compliance
+    access_groups: [compliance]
+    language: en
