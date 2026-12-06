@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Explain how access control works in the database and add it to this file. | Section 11, risk register |
+| 2026-12-06 | Record in this file what the autonomous ingestion run did (from its summary) and why there are 4 access groups. Start the containers and name an Ubuntu GUI to inspect the chunks in PostgreSQL. | Section 10, D18, `_shared/stack.md` (DB viewer) |
 | 2026-12-06 | Execute the ingestion plan autonomously as an ICM pipeline (icm-architect, Build mode), scaffold to stage 06, while the tech lead is away (~3 h). Decide defaults and write each down. Branch `ingestion-run`, one commit per passed stage, never push. Stop and write `BLOCKED.md` after 3 failed attempts; never weaken a check. Person checks (03, 06) become `provisional: awaiting human review` + `REVIEW.md`. CPU fallback if the GPU toolkit fails. Keep RAM in check; never prune foreign Docker volumes. `project_governance.md` stays at the repo root. | `knowledge-assistant/`, D12-D16, `knowledge-assistant/RUN_SUMMARY.md` |
 | 2026-12-06 | `project_governance.md` stays at the repo root (not moved into `knowledge-assistant/`); the workspace links to it as `../project_governance.md`. | D14 |
 | 2026-12-05 | Plan only, do not implement. Write one ICM plan for the Core AI Service and one for ingesting `knowledge_docs` into PostgreSQL. Take inspiration from `production-agentic-rag-course`. | `plans/` |
@@ -134,6 +136,7 @@ each stage check works as a mini quality gate.
 | D15 | Compose memory limits (Postgres 512 MB, Ollama 3 GB, LiteLLM 1.5 GB (first set to 1 GB; it idles at ~965 MB and was OOM-killed on the first embed call), ollama-init 256 MB), `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1` | Only ~2.2 GB RAM free with the desktop apps open and swap nearly full. Limits stop one container from starving the laptop. | No limits (risk of OOM-killing the desktop session) |
 | D16 | Poetry 2.x installed for the user into its own venv (`~/.local/share/pypoetry/venv`, linked from `~/.local/bin/poetry`); project venv in `knowledge-assistant/.venv` | Poetry was not installed and D9 requires it; this is the official installer's layout without piping a remote script. | `pip install --user` (blocked by PEP 668 on this OS), uv (D9) |
 | D17 | Access labels have one human-edited home, `knowledge-assistant/data/labels.yaml`; `data/manifest.yaml` is generated from it (+ computed sha256 and titles) by `_tools/build_manifest.py`, whose `--verify` enforces "every restricted document also lists `compliance`" | The RBAC decision stays a small file a person can read and sign; nothing a person signs is typed twice. A 5th synthetic doc, `compliance-review-2026-h1.md` (`[compliance]` only), tests the compliance-only label. | Hand-editing the manifest (hashes typed by hand), labels in each document's frontmatter (scattered) |
+| D18 | **Four access groups**: `all-employees`, `trading-desk`, `investment-committee`, `compliance` (proposed in the ingestion plan on 2026-12-05, kept unchanged in the run) | Four is the smallest set where each group tests a different access case. `all-employees` is the baseline every caller holds (rule 1). `trading-desk` and `investment-committee` are two restricted **peer** groups, which tests the information barrier a trading firm needs under MAR/MiFID II: the desk must not read investment-committee memos (possible inside information), and the committee must not read desk limits. `compliance` is the oversight group that reads everything, which tests "one group sees all" through labels only (no group hierarchy in SQL). The 6 docs cover every case, including one compliance-only document. The names match how Entra ID security groups would map in production. | One restricted group (cannot test that peers are separated); one group per department (more labelling, no new test case); a role hierarchy in code (hides the rule from the person who signs the labels) |
 
 ---
 
@@ -192,6 +195,7 @@ that high-concurrency serving needs framework code.
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Access leak (user sees a restricted document) | M | Very high | Filter in SQL before the LLM. Dedicated access tests on every CI run. Access labels approved by a person. |
+| Access filter bypassed: a query or client reads `chunks` without the `&&` filter | M | Very high | One retrieval function owns the filter, and access tests run on it. Production: a read-only service role plus Row-Level Security, so the database enforces the filter (section 11). |
 | Hallucinated or uncited answers | H (small models) | High | Grading node, required citations, refusal when no source passes. Faithfulness eval gate. |
 | Laptop resource exhaustion | H | M | Small 4-bit models on GPU. Langfuse in the cloud. 1 uvicorn worker. Compose memory limits. |
 | GDPR: personal data in prompts and traces | M | High | Only public or synthetic data in this deliverable. Prod: self-hosted Langfuse, masking, retention policy. |
@@ -200,8 +204,96 @@ that high-concurrency serving needs framework code.
 
 ---
 
-## 10. Changelog
+## 10. Implementation record: ingestion run, 2026-12-06
 
+What was built while the tech lead was away (autonomous run, branch `ingestion-run`, 8 commits, **not
+pushed**). Full detail: [RUN_SUMMARY.md](knowledge-assistant/RUN_SUMMARY.md). What still needs a person:
+[REVIEW.md](knowledge-assistant/REVIEW.md).
+
+| Stage | Verdict | Commit | What it delivered |
+|---|---|---|---|
+| 00 scaffold | links: 0 broken | `b68f375` | `knowledge-assistant/` ICM workspace: `AGENTS.md`, contracts for 6 stages, 7 `_shared/` factory files, template, check tools, SKAT PDF copied to `data/raw/` |
+| 01_infra | pass (attempt 2) | `5ef34b3` | Docker Compose: PostgreSQL 16 + pgvector, Ollama (CPU), LiteLLM proxy (`embed` alias), all on 127.0.0.1. Attempt 1 failed: LiteLLM was OOM-killed at a 1 GB limit, so the limit was raised to 1.5 GB (D15) |
+| 02_schema | pass | `78f726a` | Tables `documents`, `chunks`, `ingestion_runs`; HNSW (cosine) on `embedding vector(768)`, GIN on full text and on `access_groups`. A fresh volume creates the schema by itself |
+| 03_inventory | **provisional** | `88fc12c` | 6 documents (SKAT PDF, 17 pages, + 5 synthetic finance docs for the fictional "Halvfjord Energy Trading A/S") labelled with the 4 groups (D17, D18) |
+| 04_parse-chunk | pass | `ac41363` | 6,593 words -> 20 chunks (SKAT 15, synthetic 1 each), 400-word windows with 60-word overlap, page numbers kept, headers and footers removed; 6 unit tests |
+| 05_embed-load | pass | `6e59cf6` | 6 documents and 20 chunks with 768-dim embeddings loaded in 10.6 s on CPU; a reload changes nothing (idempotent); 3/3 smoke queries find the right document first; 0 restricted chunks visible to `all-employees` |
+| 06_golden-set | **provisional** | `b41ccfc` | 20 evaluation questions (7 SKAT, 7 synthetic, 4 access refusals, 2 out of scope), each answer checked word for word against its page; plain vector search finds the right page in the top 5 for 12 of 14 (0.86) |
+| summary | - | `5d1d0b1` | `RUN_SUMMARY.md`, `REVIEW.md`, D12-D17, changelog |
+
+**Where the data is.** The text chunks are rows in PostgreSQL, not files: table `chunks`, column
+`content` (the text, prefixed with the document title), plus `page_start`/`page_end`, `access_groups`,
+`embedding` (the vector) and `content_tsv` (for keyword search). `documents` holds one row per source
+file, `ingestion_runs` one row per load. The data lives in the Docker volume
+`knowledge-assistant_postgres_data`, so it survives stopping the containers. The reviewable copy of the
+same chunks is `pipelines/ingestion/stages/04_parse-chunk/output/chunks.jsonl`.
+
+**Decisions taken without the tech lead:** D12-D18 above; the smaller ones are listed in `RUN_SUMMARY.md`.
+
+**Open for the tech lead:** sign stage 03 (labels) and stage 06 (golden set); read the 5 sample chunks of
+stage 04; accept or reverse D12-D18; decide whether documents removed from the source should be deleted
+from the database (stage 05 only adds and updates); decide on a reboot + NVIDIA toolkit to use the GPU.
+
+---
+
+## 11. Access control in the database
+
+Rules (groups, who reads what) have one home: [access-model.md](knowledge-assistant/_shared/access-model.md).
+This section explains how those rules become rows and queries, and what is and is not enforced yet.
+
+**From a label to a row.** One path, with a person's approval at the start:
+
+1. A person writes each document's groups in `knowledge-assistant/data/labels.yaml` and the tech lead
+   signs them (ingestion stage 03, D17).
+2. `_tools/build_manifest.py` generates `data/manifest.yaml` from it. `--verify` rejects unknown groups,
+   an empty list, and a restricted document that does not also list `compliance`.
+3. The loader (stage 05) writes the groups to `documents.access_groups` **and copies them onto every one of
+   that document's rows in `chunks.access_groups`** (`text[]`, a list of group names). The copy means a
+   search filters chunks directly, without joining to `documents`. Both columns have a CHECK constraint
+   (`cardinality(access_groups) >= 1`), so the database refuses an unlabelled document or chunk.
+4. A GIN index, `chunks_access_groups_gin`, makes the filter an index lookup rather than a scan of every chunk.
+
+**At question time.** The caller's groups come from the `X-User-Groups` header in local dev, or from the
+Entra ID token's `groups` claim in production. A request without groups counts as `[all-employees]`. Every
+search adds one condition **inside the SQL, before ranking and before the LLM** (D11):
+
+```sql
+WHERE c.access_groups && :caller_groups   -- && = "the two lists share at least one group"
+```
+
+A chunk the caller may not see is never selected, so it never reaches the prompt, the answer, or the
+trace. There is no hierarchy in code: "compliance reads everything" holds because every restricted
+document lists `compliance` in its labels, which a person can check by reading one file.
+
+**What each caller sees today** (run against the live database on 2026-12-06; 20 chunks in total):
+
+| Caller's groups | Chunks | Documents visible |
+|---|---|---|
+| `all-employees` | 16 | SKAT securities guide, Market Abuse policy |
+| `all-employees`, `investment-committee` | 17 | the above + Investment Committee Memo Q3 |
+| `all-employees`, `trading-desk` | 18 | the above two + Trading Desk Risk Limits, Best Execution Procedure (not the IC memo) |
+| `all-employees`, `compliance` | 20 | all 6, including the compliance-only Monitoring Review |
+
+The trading desk and the investment committee cannot read each other's documents: this is the
+information barrier D18 is designed to test. Stage 05's check proves "0 restricted chunks visible to
+`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test refusals end to end.
+
+**What is not enforced yet (honest limits):**
+- The filter lives in **the query**, not in the database. Any client with the `rag` login (DBeaver, psql)
+  sees every row. That is fine for a local developer database. It is not enough for production.
+- Nothing serves questions yet. The filtered search is written in the Core AI Service plan (stage 03,
+  `retrieval.py`) and is used today only by the stage 05 check.
+- Production hardening (planned, not built): a read-only database role for the service, plus Postgres
+  Row-Level Security with a policy `USING (access_groups && current_setting('app.groups')::text[])`, so the
+  database enforces the rule even if a query forgets it. On Azure, the same policy works on Azure Database
+  for PostgreSQL, with groups taken from Entra ID.
+
+---
+
+## 12. Changelog
+
+- 2026-12-06: Added section 11 (how access control works in the database, what each group sees, what is not enforced yet) and a risk row for a bypassed filter. The changelog moved to section 12.
+- 2026-12-06: Added section 10 (implementation record of the ingestion run) and D18 (why four access groups). Restarted the Postgres container only (data intact: 6 documents, 20 chunks) and added DBeaver as the suggested local DB viewer.
 - 2026-12-06: Autonomous ingestion run on branch `ingestion-run` (not pushed), scaffold + stages 01-06 in about 20 minutes
   of agent time. Checks: 01 pass, 02 pass, 03 provisional, 04 pass, 05 pass, 06 provisional (human review in
   `knowledge-assistant/REVIEW.md`). Loaded 6 documents / 20 chunks into pgvector; 20-item golden set.
