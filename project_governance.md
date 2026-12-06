@@ -133,6 +133,7 @@ each stage check works as a mini quality gate.
 | D14 | `project_governance.md` stays at the repo root; `knowledge-assistant/AGENTS.md` links to it as `../project_governance.md` | Tech lead's instruction (2026-12-06). Supersedes the plan's "moved here at scaffold time". | Moving or copying it (two homes for one fact) |
 | D15 | Compose memory limits (Postgres 512 MB, Ollama 3 GB, LiteLLM 1.5 GB (first set to 1 GB; it idles at ~965 MB and was OOM-killed on the first embed call), ollama-init 256 MB), `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1` | Only ~2.2 GB RAM free with the desktop apps open and swap nearly full. Limits stop one container from starving the laptop. | No limits (risk of OOM-killing the desktop session) |
 | D16 | Poetry 2.x installed for the user into its own venv (`~/.local/share/pypoetry/venv`, linked from `~/.local/bin/poetry`); project venv in `knowledge-assistant/.venv` | Poetry was not installed and D9 requires it; this is the official installer's layout without piping a remote script. | `pip install --user` (blocked by PEP 668 on this OS), uv (D9) |
+| D17 | Access labels have one human-edited home, `knowledge-assistant/data/labels.yaml`; `data/manifest.yaml` is generated from it (+ computed sha256 and titles) by `_tools/build_manifest.py`, whose `--verify` enforces "every restricted document also lists `compliance`" | The RBAC decision stays a small file a person can read and sign; nothing a person signs is typed twice. A 5th synthetic doc, `compliance-review-2026-h1.md` (`[compliance]` only), tests the compliance-only label. | Hand-editing the manifest (hashes typed by hand), labels in each document's frontmatter (scattered) |
 
 ---
 
@@ -159,6 +160,8 @@ stage, and a check at the end of each stage. Each ICM element maps onto a govern
 3. Use plan mode for the stage. Approve the plan, then the agent implements.
 4. The agent runs the stage check command and writes `output/report.md` and `check.md`.
 5. The tech lead reviews, then commits. If the check fails, the run stops there: fix the stage, don't move on.
+   During an autonomous run (reviewer away) the agent commits each passed stage itself, and person checks are
+   marked `provisional: awaiting human review` until signed (D13).
 6. Add any new instruction to section 1 of this file.
 
 **Where ICM stops:** ICM governs the **build** (sequential, checked agentic coding). The **runtime**
@@ -199,5 +202,8 @@ that high-concurrency serving needs framework code.
 
 ## 10. Changelog
 
-- 2026-12-06: Autonomous ingestion run started on branch `ingestion-run` (see `knowledge-assistant/RUN_SUMMARY.md`). Step 0 scaffold written. Decisions D12-D16 added.
+- 2026-12-06: Autonomous ingestion run on branch `ingestion-run` (not pushed), scaffold + stages 01-06 in about 20 minutes
+  of agent time. Checks: 01 pass, 02 pass, 03 provisional, 04 pass, 05 pass, 06 provisional (human review in
+  `knowledge-assistant/REVIEW.md`). Loaded 6 documents / 20 chunks into pgvector; 20-item golden set.
+  Decisions D12-D17 added. Details: `knowledge-assistant/RUN_SUMMARY.md`.
 - 2026-12-05: Document created from the initial instruction set. Both ICM plans written (not implemented).

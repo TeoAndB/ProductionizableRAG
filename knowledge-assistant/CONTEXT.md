@@ -4,7 +4,7 @@ Two pipelines share one factory and one Poetry project. They run in order:
 
 | Order | Pipeline | Delivers | Status |
 |---|---|---|---|
-| 1 | [ingestion](pipelines/ingestion/CONTEXT.md) | running stores, schema, labelled docs, chunks, vectors in Postgres, golden set | in progress |
+| 1 | [ingestion](pipelines/ingestion/CONTEXT.md) | running stores, schema, labelled docs, chunks, vectors in Postgres, golden set | built 2026-12-06; 03 and 06 await human review ([REVIEW.md](REVIEW.md)) |
 | 2 | core-ai-service | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | planned, not scaffolded (plan: `../plans/core_ai_service_icm_plan.md`) |
 
 Ingestion stage 01 brings up the infrastructure (PostgreSQL + pgvector, Ollama, LiteLLM proxy) that the

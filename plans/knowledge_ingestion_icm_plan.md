@@ -4,7 +4,9 @@ Goal: read the documents in `knowledge_docs`, chunk and vectorize them, and load
 PostgreSQL + pgvector database. The pipeline runs **once, locally**, and its output feeds the
 [Core AI Service](core_ai_service_icm_plan.md).
 
-Status: plan only, nothing implemented. Governance and decisions: [project_governance.md](../project_governance.md).
+Status: implemented on branch `ingestion-run` (2026-12-06); stages 03 and 06 await human review. Run record:
+`knowledge-assistant/RUN_SUMMARY.md`. Governance and decisions: [project_governance.md](../project_governance.md).
+Deviation: `project_governance.md` stays at the repo root (D14), so section 1's "moved here" line is superseded.
 
 > **Run this pipeline first.** Its stage 01 brings up the shared infrastructure (PostgreSQL, Ollama,
 > LiteLLM proxy) that the Core AI Service also uses.
