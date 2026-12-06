@@ -4,7 +4,7 @@ Living document. It is updated every time the technical lead gives a new instruc
 project governance is shown through agentic coding with ICM (Interpretable Context Methodology).
 
 - Owner: Technical Lead / AI-ML Engineer
-- Last updated: 2026-12-05
+- Last updated: 2026-12-06
 - Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md)
 
 ---
@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Execute the ingestion plan autonomously as an ICM pipeline (icm-architect, Build mode), scaffold to stage 06, while the tech lead is away (~3 h). Decide defaults and write each down. Branch `ingestion-run`, one commit per passed stage, never push. Stop and write `BLOCKED.md` after 3 failed attempts; never weaken a check. Person checks (03, 06) become `provisional: awaiting human review` + `REVIEW.md`. CPU fallback if the GPU toolkit fails. Keep RAM in check; never prune foreign Docker volumes. `project_governance.md` stays at the repo root. | `knowledge-assistant/`, D12-D16, `knowledge-assistant/RUN_SUMMARY.md` |
+| 2026-12-06 | `project_governance.md` stays at the repo root (not moved into `knowledge-assistant/`); the workspace links to it as `../project_governance.md`. | D14 |
 | 2026-12-05 | Plan only, do not implement. Write one ICM plan for the Core AI Service and one for ingesting `knowledge_docs` into PostgreSQL. Take inspiration from `production-agentic-rag-course`. | `plans/` |
 | 2026-12-05 | No Azure subscription. Build locally and do not use Azure services. Azure is described only as the target-state mapping. | D1, `_shared/azure-mapping.md` (planned) |
 | 2026-12-05 | Use ICM for the agentic coding. | Section 7, both plans |
@@ -126,6 +128,11 @@ each stage check works as a mini quality gate.
 | D9 | Poetry for dependencies | Lead's instruction. Lockfile gives reproducible builds. | uv (used by the course) |
 | D10 | `pypdf` (BSD) for PDF parsing | Light and permissive license | PyMuPDF (AGPL, a license risk for a client), Docling (heavy) |
 | D11 | Access control = `access_groups text[]` on every chunk, filtered in SQL with the caller's groups (header in local dev, Entra ID token claim in prod) | Filtering happens before the LLM sees anything, which makes it provable with tests | Filtering after generation (leaks into the prompt) |
+| D12 | **CPU host profile** for this run: Ollama on CPU, models pulled limited to `nomic-embed-text` + `qwen2.5:1.5b-instruct`; GPU reservation moved to an optional `infra/compose.gpu.yml` | `nvidia-smi` fails (driver/library version mismatch) and the NVIDIA Container Toolkit is not installed, so a GPU reservation would stop compose from starting. A short model list saves download time, disk and RAM. Switch back documented in `_shared/models.md`. | Blocking the run until the driver is fixed (needs the owner, a reboot and sudo) |
+| D13 | Person checks done while the reviewer is away get `check.md` = `provisional: awaiting human review`, never `pass`; what to review goes to `knowledge-assistant/REVIEW.md`. Later stages may proceed on a provisional check. | Keeps the human sign-off on access labels and the golden set honest while not idling for 3 hours. | Writing `pass` (false evidence), stopping at stage 03 |
+| D14 | `project_governance.md` stays at the repo root; `knowledge-assistant/AGENTS.md` links to it as `../project_governance.md` | Tech lead's instruction (2026-12-06). Supersedes the plan's "moved here at scaffold time". | Moving or copying it (two homes for one fact) |
+| D15 | Compose memory limits (Postgres 512 MB, Ollama 3 GB, LiteLLM 1 GB, ollama-init 256 MB), `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1` | Only ~2.2 GB RAM free with the desktop apps open and swap nearly full. Limits stop one container from starving the laptop. | No limits (risk of OOM-killing the desktop session) |
+| D16 | Poetry 2.x installed for the user into its own venv (`~/.local/share/pypoetry/venv`, linked from `~/.local/bin/poetry`); project venv in `knowledge-assistant/.venv` | Poetry was not installed and D9 requires it; this is the official installer's layout without piping a remote script. | `pip install --user` (blocked by PEP 668 on this OS), uv (D9) |
 
 ---
 
@@ -192,4 +199,5 @@ that high-concurrency serving needs framework code.
 
 ## 10. Changelog
 
+- 2026-12-06: Autonomous ingestion run started on branch `ingestion-run` (see `knowledge-assistant/RUN_SUMMARY.md`). Step 0 scaffold written. Decisions D12-D16 added.
 - 2026-12-05: Document created from the initial instruction set. Both ICM plans written (not implemented).
