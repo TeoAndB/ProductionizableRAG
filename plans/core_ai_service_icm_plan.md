@@ -66,7 +66,7 @@ Run `poetry run pytest tests/integration/test_retrieval.py -q && python _tools/c
                                                               retries · timeouts · fallbacks
                                                                        ▼
                                                          Ollama (container, GPU)
-                                                         qwen2.5:3b → llama3.2:3b → qwen2.5:1.5b
+                                                         qwen3:4b → qwen2.5:1.5b → qwen3:1.7b (D19)
                                                          [→ optional free cloud model if key set]
    Langfuse Cloud (EU): traces + spans + model name + latencies; datasets + eval scores
 ```
@@ -86,12 +86,15 @@ talks to this endpoint, using aliases, never to Ollama directly. Moving to Azure
 
 ```yaml
 model_list:
+  # Models: D19 (accepted 2026-12-06). kb-qwen3-4b is an Ollama Modelfile alias built in stage 02:
+  #   FROM qwen3:4b-instruct-2507-q4_K_M / PARAMETER num_gpu 99 / PARAMETER num_ctx 4096
+  # num_gpu 99 pins every layer on the GPU; without it Ollama keeps 15% on the CPU and drops to 12 tok/s.
   - model_name: chat-primary
-    litellm_params: { model: ollama_chat/qwen2.5:3b-instruct, api_base: http://ollama:11434 }
+    litellm_params: { model: ollama_chat/kb-qwen3-4b, api_base: http://ollama:11434 }
   - model_name: chat-fallback
-    litellm_params: { model: ollama_chat/llama3.2:3b, api_base: http://ollama:11434 }
-  - model_name: chat-small
     litellm_params: { model: ollama_chat/qwen2.5:1.5b-instruct, api_base: http://ollama:11434 }
+  - model_name: chat-small
+    litellm_params: { model: ollama_chat/qwen3:1.7b, api_base: http://ollama:11434, think: false }  # hybrid model: thinking off (stage 02 verifies LiteLLM passes this to Ollama)
   - model_name: embed
     litellm_params: { model: ollama/nomic-embed-text, api_base: http://ollama:11434 }
   # Optional, only if a free key is present in .env (e.g. Groq or Google AI Studio free tier):
@@ -132,7 +135,7 @@ The service must keep working fully offline without them.
 | `02_model-gateway` | LiteLLM chat aliases, retries, fallbacks, app LLM client | script (fallback drill) |
 | `03_retrieval` | Hybrid search + access filter | script |
 | `04_agent-graph` | LangGraph nodes, prompts, Pydantic structured outputs | tests + **person** reviews prompts |
-| `05_api-swagger` | `/ask` endpoint, schemas, Swagger examples | script |
+| `05_api-swagger` | `/ask` endpoint, schemas, Swagger examples (then deployment `01_tailnet-preview`, D23) | script |
 | `06_tracing` | Langfuse spans and latencies per request | script |
 | `07_tests-ci` | Pytest suite, ruff, GitHub Actions, pre-commit | script |
 | `08_evals` | Langfuse dataset + experiment on the golden set | script + **person** signs thresholds |
@@ -182,7 +185,12 @@ The service must keep working fully offline without them.
   - Request (Pydantic): `AskRequest{question: str (3–1000 chars), top_k: int = 5 (1–20)}`. Header `X-User-Groups: trading-desk,compliance`, which defaults to `all-employees`. In prod this comes from the Entra ID token, as documented in the OpenAPI description.
   - Response: `AskResponse{answer, citations: [Citation{n, document_title, source_path, page, snippet}], refused: bool, model_used, timings_ms{retrieval, generation, total}, trace_id}`.
   - Swagger examples: 3 ready-to-click example requests (a SKAT tax question, a trading-desk question with and without the group, an out-of-scope question). Add a `GET /api/v1/topics` that lists the document titles visible to the caller, so you know what to ask about.
+- **Design rule:** the caller's groups are read through one FastAPI dependency, `get_caller_groups()` (header today).
+  Deployment stage `02_ui-auth` swaps its body for JWT verification (D21) without touching routes or retrieval.
 - **Check:** `_tools/check_ask.sh` runs the 3 examples via curl and asserts that citations are non-empty for the answerable one, `refused=true` for the out-of-scope one, and that the restricted doc is absent without the group.
+
+- **Next, in parallel with 06:** when this stage passes, deployment stage `01_tailnet-preview` shares Swagger over
+  Tailscale with invited testers (D23, [deployment_options.md](deployment_options.md) section 7).
 
 ### 06_tracing: Langfuse spans and latencies
 - **Reads:** course `src/services/langfuse/tracer.py`.
@@ -233,5 +241,6 @@ The service must keep working fully offline without them.
 
 - Operational data: a LangGraph tool `query_operational_data` over read-only SQL views (simulated in
   Postgres locally, Azure SQL in prod) with row-level security. This would be stage 09 once the MVP passes 08.
-- A simple chat UI (Gradio, as in the course) on top of `/ask`.
+- A chat UI on top of `/ask`, with real login and deployment: researched in
+  [deployment_options.md](deployment_options.md) (Chainlit + Keycloak + Caddy, proposed D19-D22).
 - A semantic cache (Redis) if repeated questions become common.

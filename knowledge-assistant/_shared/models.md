@@ -20,9 +20,26 @@ Code never names an Ollama model: it calls the LiteLLM proxy (`http://localhost:
 
 | Alias | Ollama tag | Role |
 |---|---|---|
-| `chat-primary` | `qwen2.5:3b-instruct` | primary (GPU profile) |
-| `chat-fallback` | `llama3.2:3b` | fallback (GPU profile) |
-| `chat-small` | `qwen2.5:1.5b-instruct` | last local fallback; the only chat model in the CPU profile |
+| `chat-primary` | `qwen3:4b-instruct-2507-q4_K_M`, served as Modelfile alias `kb-qwen3-4b` (`num_gpu 99`, `num_ctx 4096`) | primary (GPU profile) |
+| `chat-fallback` | `qwen2.5:1.5b-instruct` | fallback; the only chat model in the CPU profile |
+| `chat-small` | `qwen3:1.7b`, called with thinking off (`think: false`) | last local fallback (GPU profile) |
+
+Models and licences: D19 (accepted 2026-12-06). All are Apache-2.0. `qwen2.5:3b-instruct` (Qwen Research licence) and
+`llama3.2:3b` (Llama community licence) are no longer used. `qwen3:4b` is the `instruct-2507` variant: it answers
+directly, with no thinking tokens.
+
+### Measured on the RTX 3050 4 GB (2026-12-06, GPU profile, RAG prompt of ~2,400 tokens, embedder loaded)
+
+| Model | Where Ollama puts it | Answer speed | Whole answer (warm) |
+|---|---|---|---|
+| `qwen3:4b-instruct-2507` default | 85% GPU / 15% CPU, pushes the embedder out | ~12 tok/s | 8-40 s |
+| `qwen3:4b-instruct-2507` + `num_gpu 99` | 100% GPU, embedder stays (VRAM 3.4 / 4.0 GB) | ~36 tok/s | 3.5-14 s |
+| `qwen2.5:1.5b-instruct` | 100% GPU, next to the embedder | ~81 tok/s | 1-5 s |
+| `qwen3:1.7b` (`think: false`) | 100% GPU | ~78 tok/s | ~2-3 s |
+
+The first request after a start loads the model (5-50 s). `compose.gpu.yml` sets flash attention, an 8-bit KV cache and
+2 loaded models, so the embedder and the chat model stay in VRAM together. The pinned primary leaves about 0.6 GB of
+VRAM headroom. If the desktop takes more, loading fails and LiteLLM falls back to `chat-fallback`.
 
 ## Host profile (which models are pulled)
 
@@ -30,11 +47,15 @@ Code never names an Ollama model: it calls the LiteLLM proxy (`http://localhost:
 
 | Profile | When | `OLLAMA_PULL_MODELS` | Compose files |
 |---|---|---|---|
-| GPU | `nvidia-smi` works **and** `docker run --gpus all` works | `nomic-embed-text qwen2.5:3b-instruct llama3.2:3b qwen2.5:1.5b-instruct` | `compose.yml` + `compose.gpu.yml` |
+| GPU | `nvidia-smi` works **and** `docker run --gpus all` works | `nomic-embed-text qwen3:4b-instruct-2507-q4_K_M qwen2.5:1.5b-instruct qwen3:1.7b` | `compose.yml` + `compose.gpu.yml` |
 | CPU | otherwise | `nomic-embed-text qwen2.5:1.5b-instruct` | `compose.yml` only |
 
-**Active profile (2026-12-06): CPU.** `nvidia-smi` fails with "Driver/library version mismatch"
-(usually cleared by a reboot after a driver update) and the NVIDIA Container Toolkit is not installed
-(`nvidia-ctk` absent, Docker has only the `runc` runtime). Decision D12 in the governance file.
-To switch to GPU: reboot, install the toolkit, check `docker run --rm --gpus all ubuntu nvidia-smi`,
-set the GPU `OLLAMA_PULL_MODELS`, and add `-f infra/compose.gpu.yml`.
+**Active profile (since 2026-12-06 evening): GPU** (D24; replaces D12). NVIDIA Container Toolkit 1.20.2
+installed, Docker has the `nvidia` runtime, and Ollama reports CUDA on the RTX 3050 Laptop GPU (3.7 GiB).
+Both pulled models run "100% GPU" (`ollama ps`); `qwen2.5:1.5b-instruct` generates about 99 tokens/s warm.
+The first request after a start takes up to ~90 s while the model loads into VRAM.
+Start the stack with the GPU override:
+`docker compose -f infra/compose.yml -f infra/compose.gpu.yml --env-file .env up -d`.
+`OLLAMA_PULL_MODELS` lists the GPU row's models (D19, pulled 2026-12-06).
+Fall back to CPU (drop the override) only if `docker run --rm --gpus all ubuntu nvidia-smi` fails again,
+e.g. after a driver update before the reboot.

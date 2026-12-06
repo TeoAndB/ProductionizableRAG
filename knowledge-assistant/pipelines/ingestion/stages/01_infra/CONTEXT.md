@@ -21,7 +21,8 @@ Do NOT load: the core-ai-service plan beyond its LiteLLM section, the course rep
    - Memory limits from `stack.md`. GPU reservation only in `infra/compose.gpu.yml`.
 4. Write `infra/litellm/config.yaml` with the `embed` alias only (chat aliases: core-service stage 02).
 5. Write `.env.example` (names + placeholders) and a local `.env` (gitignored).
-6. Run `docker compose -f infra/compose.yml --env-file .env up -d postgres ollama ollama-init litellm`.
+6. Run `docker compose -f infra/compose.yml --env-file .env up -d postgres ollama ollama-init litellm`
+   (GPU profile: add `-f infra/compose.gpu.yml` after the first `-f`; see `_shared/models.md`).
 7. Create the Poetry project skeleton needed by the check (`pyproject.toml`, `poetry.toml`, `src/rag/`),
    then `poetry install`.
 

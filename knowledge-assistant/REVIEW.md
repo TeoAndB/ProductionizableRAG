@@ -1,5 +1,8 @@
 # REVIEW - what the tech lead must check after the autonomous run
 
+**Status: all signed by the tech lead on 2026-12-06** (stage 03 labels, stage 04 spot-check, stage 06 golden set, all
+as drafted). Kept as the record of what was reviewed.
+
 Written during the autonomous ingestion run of 2026-12-06 (reviewer away, decision D13). Each item is a
 person check the plan requires. Nothing here is signed yet: the matching `check.md` files say
 `provisional: awaiting human review`. After reviewing, replace that first line with

@@ -36,5 +36,14 @@ Container Toolkit works (see `models.md`, Host profile).
 
 ## Host (development laptop)
 
-7.5 GB RAM, RTX 3050 4 GB VRAM, Linux, Docker 28 + Compose v2. Other desktop apps use most of the RAM,
+7.5 GB RAM, RTX 3050 4 GB VRAM, Ubuntu 24.04, Docker Engine 29.10 + Compose v5.8 (from Docker's `noble`
+apt repository, D25), NVIDIA Container Toolkit 1.20 (D24). Other desktop apps use most of the RAM,
 so compose memory limits are mandatory and no other heavy containers run alongside.
+
+## Inspecting the database (optional, host only)
+
+DBeaver Community (`sudo snap install dbeaver-ce`), a desktop SQL client with PostgreSQL drivers. It runs
+on the host, not in compose, so it adds no container RAM. Connect to `localhost:5432` with the database,
+user and password from `.env` (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`). Only `postgres`
+needs to be running: `docker compose -f infra/compose.yml --env-file .env up -d postgres`.
+Rejected: pgAdmin 4 (a web app with a heavier install; as a container it would cost about 200 MB RAM).

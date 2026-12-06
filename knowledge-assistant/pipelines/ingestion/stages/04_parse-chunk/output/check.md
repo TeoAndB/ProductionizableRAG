@@ -19,4 +19,5 @@ Command: `.venv/bin/python _tools/check_chunks.py`
 | word_range matches body | ok | ok for all chunks |
 | chunks cover every parsed word | ok | ok for all chunks |
 
-Person spot-check of `spot_check.md`: listed in `REVIEW.md` (reviewer away during the run).
+Person spot-check of `spot_check.md` (5 chunks, seed 42): **OK, read and approved by Teodora Andreea 2026-12-06**.
+Accepted as is: the page-1 site-menu line in SKAT chunk 0, markdown marks in synthetic chunks.
