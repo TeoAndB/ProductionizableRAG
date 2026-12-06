@@ -141,35 +141,14 @@ starts only when the core stage it depends on has passed.
 
 | Stage | Starts after | Job | Check |
 |---|---|---|---|
-| `01_tailnet-preview` (**accepted, D23**) | core `05_api-swagger` passes | Share Swagger with a few invited people over Tailscale, as early as possible (below) | script + **person** |
-| `02_ui-auth` (proposed, D20 + D21) | core `08_evals` passes | Keycloak realm with the 4 groups (D18) and test users; the API verifies JWTs and reads `groups` (header only when `APP_ENV=dev`); a Chainlit UI with login, citations and a refusal message | script: a token for each test user sees exactly the table in governance section 11; a **person** tries the UI |
-| `03_deploy` (D22) | `02_ui-auth` passes | `compose.deploy.yml` (keycloak, ui, uptime-kuma); `tailscale serve` moves from `/docs` to the UI (`/`) and Keycloak (`/auth`); the backup job; a CI image scan; a runbook | script: HTTPS health check on the `ts.net` name from a second tailnet device, ports 5432/4000/11434 unreachable over the tailnet, a restore test from the backup; a **person** signs the runbook |
+| `01_secure-hosting` (**D29, proposed; replaces `01_tailnet-preview`, D23 superseded**) | core `05_api-swagger` passes | One user opens the assistant from a phone: a minimal chat page with login (username, scrypt-hashed password, session cookie, lockout), hardened containers, a read-only database account for the API, `tailscale serve` on the tailnet only, an access rule and host firewall allowing only port 443, and `host.sh` (`up`, `down`, `status`, `set-password`) | script: login required on every route, lockout works, `/docs` and the groups header are off, containers non-root/read-only/no capabilities, the API cannot write to the database, only 443 reachable over the tailnet; a **person** logs in from the phone |
+| `02_multi-user` (later, D20/D21) | core `08_evals` passes and more users are needed | Keycloak with the 4 groups (D18), a token per user, groups from the token | script: each test user sees exactly the governance section 11 table |
+| `03_operate` (D22) | `01_secure-hosting` passes | nightly backup (`pg_dump` + restic) with a restore test, Uptime Kuma, a CI image scan, a runbook | script + **person** signs the runbook |
 
-### Stage 01_tailnet-preview: Swagger over Tailscale, right after core stage 05
-
-- **Starts after:** core `05_api-swagger/output/check.md` says `pass`. Its inputs are the running compose stack (postgres,
-  ollama, litellm, api) and this document's section 3a.
-- **Prerequisites (tech lead, once, needs `sudo`):** install Tailscale on the laptop and run `sudo tailscale up`; create
-  the tailnet (free Personal plan); turn on MagicDNS and HTTPS certificates in the admin console; install the Tailscale
-  app on the device that will test it (phone or a second computer).
-- **Process:**
-  1. Confirm the `api` service is bound to `127.0.0.1:8000` only, like every other port in compose.
-  2. Publish it on the tailnet with HTTPS: `tailscale serve --bg 8000`, which gives
-     `https://<laptop>.<tailnet>.ts.net/docs`. Swagger and `/api/v1/ask` sit behind the one name; nothing else is published.
-  3. Write the tailnet access rule: invited users may reach port 443 on this machine only.
-  4. Invite up to 5 people (free plan: 6 users including you), or share only this machine with them.
-  5. Write `output/preview_guide.md` for the testers: the URL, the 3 Swagger examples, how to set `X-User-Groups` to
-     try each group, and the limits below.
-- **Check:**
-  - **Script** (`_tools/check_preview.py`, run from a second tailnet device or with the laptop's tailnet IP):
-    `/docs` and `/health` answer over HTTPS on the `ts.net` name; one `/ask` example returns citations; ports 5432, 4000
-    and 11434 are **not** reachable on the tailnet IP. Writes `check.md`.
-  - **Person:** the tech lead opens Swagger from the second device and runs the 3 examples.
-- **Limits of the preview (accepted, D23):** there is no login yet, so anyone invited can set `X-User-Groups` and read
-  every group's documents. That is acceptable **only** because all data is public (SKAT) or synthetic. No real company
-  document is ingested until `02_ui-auth` passes. The preview is up only while the laptop is on, and
-  `tailscale serve --https=443 off` turns it off. With the GPU profile, answers arrive within the core plan's p95 target;
-  on CPU expect slower answers.
+The tech lead's one-time steps for stage 01 (cannot be scripted): install the Tailscale app on the phone and sign in
+with the same account as the laptop; approve the laptop's sign-in in the browser once; turn on HTTPS certificates in
+the Tailscale admin console; paste the access rule that `host.sh` prints; turn on two-factor sign-in for the account
+used with Tailscale.
 
 ### Design note for core stage 05 (so stage 02 is a small change)
 

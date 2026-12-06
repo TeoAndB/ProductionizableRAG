@@ -164,7 +164,7 @@ Flow in one line: **bring up the stores → lay down the schema → decide what 
 
 ### Stage 06_golden-set: write the questions that prove it worked
 - **Inputs:** `data/manifest.yaml`, `../04_parse-chunk/output/chunks.jsonl`.
-- **Process:** draft 15–20 questions into `eval/golden_set.yaml`, each with `question`, `expected_answer` (short), `expected_doc`, `expected_page`, `user_groups`, and `should_refuse` (true for questions the given groups may not see, and for out-of-scope questions such as "what's the weather").
+- **Process:** draft 15–20 questions into `eval/golden_set.yaml`, each with `question`, `expected_answer` (short), `expected_doc`, `expected_page`, `user_groups`, and `expected_source` (`general_knowledge` for questions the given groups may not see, with `must_not_contain` naming the restricted fact, and for out-of-scope questions such as "what's the weather"; `documents` otherwise; D27 replaced the original `should_refuse`).
 - **Check (person):** the tech lead confirms each expected answer is actually in the cited doc and page. This set becomes the acceptance test for the Core AI Service (its stage 08).
 
 ---

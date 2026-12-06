@@ -16,6 +16,18 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Approve core-ai-service stage 05. | Section 13, stage 05 `check.md` |
+| 2026-12-06 | Answers for hosting: (1) the laptop will run on the phone's mobile hotspot, so is the firewall fine? (2) yes, `host.sh` may install Tailscale; (3) a different username and password per access group, plus an admin login that has all four groups. | D29 (accounts, Tailscale install, firewall) |
+| 2026-12-06 | Keep option D (laptop). Make a seamless script to host it on the laptop, opened from a link on the phone with a username and password; hosting must be safe, so that even someone with the link, the username and the password cannot attack the computer. | D28 decided, D29 (proposed), `plans/deployment_options.md` section 7, core stage 05 then deployment stage 01 |
+| 2026-12-06 | Maybe no Tailscale deployment after all, but Oracle Cloud, to be live all the time. Is that okay given the GPUs the models use? | D28 (proposed), answer: no free GPU on Oracle; measure CPU-only first |
+| 2026-12-06 | Stage 04 review: general answers never name a specific business; add examples to `guardrail.txt`; then approve stage 04. | Section 13, stage 04 `check.md` and `report.md`, `prompts/general.txt`, `prompts/guardrail.txt` |
+| 2026-12-06 | Start core-ai-service stage 04. | Stage 04 contract and report |
+| 2026-12-06 | Approve core-ai-service stage 03 (including the IDF-weighted keyword ranking). | Section 13, stage 03 `check.md` |
+| 2026-12-06 | Start core-ai-service stage 03. | Stage 03 contract and report |
+| 2026-12-06 | Re-sign the golden set (D27 change) and approve core-ai-service stage 02. | Section 12, `eval/golden_set.yaml`, ingestion stage 06 `check.md`; section 13, stage 02 `check.md` |
+| 2026-12-06 | When asked e.g. "What is SKAT?" and no internal source can be used, the model should still answer, but say that the answer comes from its own general knowledge, not from the company's internal knowledge, because it has no access to it or could not retrieve the relevant information. | D27, risk register, core plan ("Answer sources", stages 04, 05, 08) |
+| 2026-12-06 | Approve core-ai-service stage 01. | Section 13, stage 01 `check.md` |
+| 2026-12-06 | Start the next stage (core-ai-service 01). After each stage's sign-off, update this file; do this for every stage. | D26, section 7 operating loop, section 13, `AGENTS.md` routing |
 | 2026-12-06 | Sign-offs: stage 03 labels fine, stage 04 spot-check fine, stage 06 golden set fine. Record the golden questions in this file. | Stage 03/04/06 `check.md` signed; sections 10, 11, 12 |
 | 2026-12-06 | Accept D19 (licence-clean chat models). | D19, `_shared/models.md`, core plan section 3, `.env(.example)` |
 | 2026-12-06 | Fix Docker updates (repository disabled since the Ubuntu 20.04 → 24.04 upgrade); install the latest version (29.10). | D25, `_shared/stack.md` |
@@ -148,9 +160,13 @@ each stage check works as a mini quality gate.
 | D20 | *Proposed, awaiting tech lead.* UI = Chainlit (Apache-2.0) as a thin client over `/api/v1/ask`; Streamlit as the fallback. Replaces the core plan's "Gradio later". | Python only, chat and citation panels built in, OIDC login built in. Since May 2025 it is community-maintained, hence the named fallback. | Open WebUI (branding clause, not OSI; duplicates our RAG), LibreChat (heavy), Gradio (no OIDC) |
 | D21 | *Proposed, awaiting tech lead.* Identity = Keycloak (Apache-2.0) as the local stand-in for Entra ID. The API verifies the JWT and reads the `groups` claim; `X-User-Groups` works only with `APP_ENV=dev`. | Closes the "header anyone can set" gap before anyone else uses the service. Same code path as Entra ID (change the issuer URL). | Zitadel (AGPL), Authelia (groups in a header, not a token), Authentik (second choice) |
 | D22 | **Accepted by the tech lead, 2026-12-06.** Deployment = the same Docker Compose plus `compose.deploy.yml` (Keycloak, UI, Uptime Kuma), nightly `pg_dump` + restic. Host: this laptop. **Access: Tailscale** (private tailnet, `tailscale serve` for HTTPS on the `*.ts.net` name; containers stay on 127.0.0.1; an access rule allows only port 443 on this machine). The free Personal plan (up to 6 users, **non-commercial use only**) covers the demo; company use moves to Headscale (BSD-3, same apps) or a paid plan. Caddy is used only if a public host is ever needed. Optional always-on host: Oracle Always Free ARM (CPU only). Tracing stays on Langfuse Cloud (D8). | Zero cost; the only free host with a GPU; no port open to the internet; colleagues need only the Tailscale app. Compose maps to Azure Container Apps later (D1). Details: `plans/deployment_options.md` section 3a. | Cloudflare Tunnel (proprietary, public), a public port with Caddy (exposes the service to the internet), Kubernetes/k3s (overkill), Coolify/Dokploy (later, or part source-available), Hugging Face Spaces (one container, unreliable free quota) |
-| D23 | **Accepted by the tech lead, 2026-12-06.** An early preview: when core stage 05 passes, `tailscale serve` publishes Swagger (`/docs`, `/api/v1/ask`) over HTTPS to up to 5 invited testers (deployment stage `01_tailnet-preview`). No login yet, so testers can set `X-User-Groups`; allowed only while all data is public or synthetic. Deployment becomes its own pipeline (`01_tailnet-preview`, `02_ui-auth`, `03_deploy`); core keeps stages 01-08. Core stage 05 reads groups through one dependency, `get_caller_groups()`, so `02_ui-auth` swaps in JWT checks in one place. | The tech lead wants to see and show it soon; it costs one command and no new container. Header trust is harmless with public and synthetic data only. | Waiting for the UI after core stage 08 (late feedback); a public URL (exposes the unauthenticated API) |
+| D23 | **Superseded by D29 (2026-12-06): nothing is exposed without a login.** Was accepted 2026-12-06: An early preview: when core stage 05 passes, `tailscale serve` publishes Swagger (`/docs`, `/api/v1/ask`) over HTTPS to up to 5 invited testers (deployment stage `01_tailnet-preview`). No login yet, so testers can set `X-User-Groups`; allowed only while all data is public or synthetic. Deployment becomes its own pipeline (`01_tailnet-preview`, `02_ui-auth`, `03_deploy`); core keeps stages 01-08. Core stage 05 reads groups through one dependency, `get_caller_groups()`, so `02_ui-auth` swaps in JWT checks in one place. | The tech lead wants to see and show it soon; it costs one command and no new container. Header trust is harmless with public and synthetic data only. | Waiting for the UI after core stage 08 (late feedback); a public URL (exposes the unauthenticated API) |
 | D24 | **GPU host profile active** (replaces D12). After the reboot `nvidia-smi` works; the NVIDIA Container Toolkit 1.20.2 was installed from NVIDIA's apt repository (not in Ubuntu's own), `nvidia-ctk runtime configure --runtime=docker` added the `nvidia` runtime to `/etc/docker/daemon.json` (which did not exist before), and Docker was restarted. The stack runs with `-f infra/compose.gpu.yml`. Measured: Ollama on CUDA (3.7 GiB VRAM), both models 100% GPU, `qwen2.5:1.5b-instruct` ~99 tokens/s warm, first load ~90 s; stage 01 check still passes. Models pulled unchanged until D19. | The GPU makes answers fast enough for the preview (D23) and for the core plan's p95 target; the reason for D12 (driver mismatch, no toolkit) is gone. | Staying on CPU (slow answers) |
 | D25 | **Docker from the `noble` repository, latest line** (tech lead's choice, 2026-12-06). `/etc/apt/sources.list.d/docker.list` now points at Ubuntu 24.04 (`noble`) instead of 20.04 (`focal`), reusing the existing Docker signing key. Upgraded Engine 28.1.1 → 29.10.1, containerd 1.7 → 2.4, Compose 2.35 → 5.8, buildx 0.23 → 0.39. Verified after the upgrade: containers restarted by themselves, overlay2 storage and both volumes kept (6 docs / 20 chunks), `nvidia` runtime kept, our compose files parse, stage 01 check passes, the chat model still runs 100% on the GPU. | Only the newest Docker line gets security fixes; the 20.04 packages would never update again. | 28.5.2 (smaller step, but no further fixes); staying on 28.1.1. Rollback path if needed: `apt install docker-ce=5:28.5.2-1~ubuntu.24.04~noble` (and matching packages). |
+| D26 | **Every stage ends with the tech lead's sign-off** (instruction of 2026-12-06). The agent builds the stage and runs its check, shows the result, and waits. Only after the sign-off does it record the stage in this file (section 13: verdict, commit, numbers, decisions; plus the instruction log and changelog) and commit `stage(<pipeline>/NN): ...`. A script `pass` alone no longer completes a stage. | Keeps a person in the loop at every increment and makes this file a complete record of approved work. | Agent self-commits on a script pass (the autonomous-run mode, D13), which stays only for runs while the tech lead is away |
+| D27 | **Labelled general-knowledge fallback instead of a refusal** (tech lead's instruction, 2026-12-06). Each answer carries `answer_source`: `documents` (cited, from chunks the caller may read), `general_knowledge` (nothing relevant and readable was found, also after the rewrite) or `refused` (unsafe requests only). A `general_knowledge` answer starts with a fixed label that code adds, not the model: *"Not from internal documents: I couldn't find internal documents on this that you have access to. This answer comes from the model's general knowledge and may be inaccurate or out of date."* No citations; no company-specific facts (limits, figures, names, decisions, policies); no real-time facts. The label is the same whether nothing exists or the caller lacks access. | Users still get help on general questions, and they always know whether an answer is company knowledge. A fixed label in code cannot be dropped or reworded by a small model. One wording for "not found" and "no access" so the answer never confirms that a restricted document exists. | Polite refusal (the original plan: unhelpful for general questions); saying "you have no access" (leaks the existence of restricted documents); letting the model write its own disclaimer (small models drop it). |
+| D28 | **Decided by the tech lead, 2026-12-06: option D, keep hosting on this laptop (D22).** Oracle Cloud was considered for an always-on host: its Always Free tier has no GPU (Arm CPU only, reportedly 2 OCPU / 12 GB since mid-2026), a GPU VM costs about USD 2/hour, and on CPU the answer graph was estimated at one to several minutes per question. | Keeps the GPU, zero cost, data stays on the laptop. The assistant is live while the laptop is on. | A: Oracle free CPU-only (too slow); B: hosted model API (breaks "local only"); C: Oracle GPU (paid). |
+| D29 | *Proposed, signed with deployment stage 01.* **Safe hosting from the laptop for one user, opened from a phone.** Layers: (1) **reach**: `tailscale serve` only (HTTPS inside the tailnet, never Funnel), so the link opens only on devices signed in to the tech lead's Tailscale account; a Tailscale access rule and the host firewall allow tailnet devices only port 443 of the laptop (Apache on port 80 and every other port stay unreachable); (2) **login**: five accounts (tech lead's answers, 2026-12-06): `employee` (all-employees), `trading` (+ trading-desk), `investment` (+ investment-committee), `compliance` (+ compliance) and `admin` (all four groups; "admin" means it sees everything, no extra powers; accounts are managed only with `host.sh` on the laptop); generated passwords shown once, stored only as scrypt hashes in a gitignored file, a signed HttpOnly/Secure/SameSite=Strict session cookie, lockout after repeated failures, no Swagger and no `X-User-Groups` header in hosted mode (groups come from the login); (3) **what a logged-in user can do**: ask questions and read answers, nothing else (no upload, no admin, no file access); (4) **if the app were compromised**: containers run as non-root with a read-only filesystem, all Linux capabilities dropped, no-new-privileges, memory and process limits, no Docker socket and no host folders; the API's database account can only SELECT; Postgres, LiteLLM and Ollama are never published beyond 127.0.0.1; (5) **one script**, `host.sh` (`up`, `down`, `status`, `set-password`); it installs Tailscale from the official repository when missing and turns on the host firewall with "deny incoming" (the laptop runs on the tech lead's phone hotspot, so Apache on port 80 is not needed from other devices). Replaces D23's open preview and, for this single-user laptop, D20/D21 (Chainlit, Keycloak): a minimal built-in chat page instead. | The tech lead wants to open it from a phone with a username and password, and a stolen password must not be enough to harm the laptop. Each layer holds even if the one before it fails. | Tailscale Funnel or a public port (anyone on the internet could try the password); Chainlit + Keycloak (heavier, more RAM and attack surface for one user; stays the path for many users). |
 
 ---
 
@@ -176,7 +192,8 @@ stage, and a check at the end of each stage. Each ICM element maps onto a govern
 2. The agent reads `AGENTS.md` → pipeline `CONTEXT.md` → the stage contract, and loads only the listed inputs.
 3. Use plan mode for the stage. Approve the plan, then the agent implements.
 4. The agent runs the stage check command and writes `output/report.md` and `check.md`.
-5. The tech lead reviews, then commits. If the check fails, the run stops there: fix the stage, don't move on.
+5. The tech lead reviews and **signs off** (D26); only then does the agent record the stage in section 13 and commit.
+   If the check fails, the run stops there: fix the stage, don't move on.
    During an autonomous run (reviewer away) the agent commits each passed stage itself, and person checks are
    marked `provisional: awaiting human review` until signed (D13).
 6. Add any new instruction to section 1 of this file.
@@ -210,7 +227,8 @@ that high-concurrency serving needs framework code.
 |---|---|---|---|
 | Access leak (user sees a restricted document) | M | Very high | Filter in SQL before the LLM. Dedicated access tests on every CI run. Access labels approved by a person. |
 | Access filter bypassed: a query or client reads `chunks` without the `&&` filter | M | Very high | One retrieval function owns the filter, and access tests run on it. Production: a read-only service role plus Row-Level Security, so the database enforces the filter (section 11). |
-| Hallucinated or uncited answers | H (small models) | High | Grading node, required citations, refusal when no source passes. Faithfulness eval gate. |
+| Hallucinated or uncited answers | H (small models) | High | Grading node, required citations; when no source passes, a general answer under the fixed D27 label instead of an uncited claim. Faithfulness eval gate. |
+| A general-knowledge answer is taken as company knowledge, or states a guessed internal fact (e.g. a made-up VaR limit for a caller without access) | M | High | D27: fixed label added by code, no citations, prompt forbids company-specific facts; the UI shows these answers differently; stage 08 measures `general_label_present` = 1.0 and `access_leak` = 0 including `must_not_contain` phrases in the answer text. |
 | Laptop resource exhaustion | H | M | Small 4-bit models on GPU. Langfuse in the cloud. 1 uvicorn worker. Compose memory limits. |
 | GDPR: personal data in prompts and traces | M | High | Only public or synthetic data in this deliverable. Prod: self-hosted Langfuse, masking, retention policy. |
 | Embedding model change silently breaks retrieval | L | High | Model + dimension recorded once in `_shared/models.md`. A change requires a full re-ingest (ingestion stage 05). |
@@ -293,7 +311,7 @@ document lists `compliance` in its labels, which a person can check by reading o
 
 The trading desk and the investment committee cannot read each other's documents: this is the
 information barrier D18 is designed to test. Stage 05's check proves "0 restricted chunks visible to
-`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test refusals end to end.
+`all-employees`", and the 4 `deny-*` golden questions (stage 06) will test end to end that no restricted fact reaches the answer (since D27 the caller gets a labelled general answer, not a refusal).
 
 **What is not enforced yet (honest limits):**
 - The filter lives in **the query**, not in the database. Any client with the `rag` login (DBeaver, psql)
@@ -307,48 +325,105 @@ information barrier D18 is designed to test. Stage 05's check proves "0 restrict
 
 ---
 
-## 12. Golden set: the acceptance test (signed 2026-12-06)
+## 12. Golden set: the acceptance test (signed 2026-12-06, re-signed after D27 the same day)
 
-The 20 questions the Core AI Service must pass (core stage 08: hit@5 ≥ 0.8, refusal_correct ≥ 0.9,
-access_leak = 0, p95 ≤ 20 s). The tech lead checked every answer against its document and page and signed
+The 20 questions the Core AI Service must pass (core stage 08: hit@5 ≥ 0.8, source_correct ≥ 0.9,
+general_label_present = 1.0, access_leak = 0, p95 ≤ 20 s; metrics changed by D27). The tech lead checked every answer against its document and page and signed
 ingestion stage 06 on 2026-12-06. **The source of truth is `knowledge-assistant/eval/golden_set.yaml`**, which
-also holds the verbatim evidence for each answer. This table was generated from it on 2026-12-06. If the two
+also holds the verbatim evidence for each answer. This table was regenerated from it after the D27 re-sign on 2026-12-06. If the two
 ever differ, the YAML wins, and this table is regenerated.
 
 Coverage: 7 SKAT questions across pages 1, 2, 3, 9, 10 and 17; 7 questions on the 5 synthetic documents (each
-document at least once); 4 access refusals (a caller asks about a document their groups may not read); 2
-out-of-scope refusals. Decided at sign-off: 2 out-of-scope items are enough, and no question spans two documents
+document at least once); 4 no-access items (a caller asks about a document their groups may not read: a labelled general answer that
+must not contain the restricted fact); 2 out-of-scope items (a labelled general answer). The Source column is
+`documents` (cited) or `general_knowledge` (D27). Decided at sign-off: 2 out-of-scope items are enough, and no question spans two documents
 for now. Baseline before the core service (vector search only): the right page in the top 5 for 12 of 14
 answerable questions (0.86); misses skat-06 and skat-07 (exact-word questions, which hybrid search in core stage
 03 targets).
 
-| id | Caller's groups (besides `all-employees`) | Question | Expected answer | Document | Page | Refuse |
+| id | Caller's groups (besides `all-employees`) | Question | Expected answer | Document | Page | Source |
 |---|---|---|---|---|---|---|
-| skat-01 | all-employees only | By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible? | No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend). | SKAT_Buying_and_selling_securities.pdf | 1 (also 2, 4) | no |
-| skat-02 | all-employees only | By what date do Danish banks have to report my share purchases to SKAT? | By 20 January of the year after the purchase; if that is a weekend, the following Monday. | SKAT_Buying_and_selling_securities.pdf | 2 | no |
-| skat-03 | all-employees only | Which method is normally used to calculate gains and losses on shares? | The average cost method, based on the average purchase price of the total holding in the company. | SKAT_Buying_and_selling_securities.pdf | 3 | no |
-| skat-04 | all-employees only | What tax rate applies to share income in 2027, and up to what amount? | 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600. | SKAT_Buying_and_selling_securities.pdf | 9 | no |
-| skat-05 | all-employees only | For a married couple living together, up to what amount of share income is taxed at 27% in 2027? | DKK 179,200 (the single-person limit is doubled). | SKAT_Buying_and_selling_securities.pdf | 9 | no |
-| skat-06 | all-employees only | Where do I declare the gain or loss when my company that is not admitted to trading is dissolved? | In box 67 of the tax assessment notice and field 312 of the preliminary income assessment. | SKAT_Buying_and_selling_securities.pdf | 10 | no |
-| skat-07 | all-employees only | What phone number can I call SKAT on with other questions about shares? | 72 22 28 94. | SKAT_Buying_and_selling_securities.pdf | 17 | no |
-| syn-01 | trading-desk | What is the daily VaR limit for the Nordic power desk? | EUR 2.4 million (99% confidence, one-day holding period). | trading-desk-limits.md | 1 | no |
-| syn-02 | trading-desk | How quickly must a trading limit breach be escalated, and to whom? | Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail. | trading-desk-limits.md | 1 | no |
-| syn-03 | compliance | As a compliance officer, what is the monthly stop-loss per trading desk? | EUR 4.0 million of realised plus unrealised loss per desk. | trading-desk-limits.md | 1 | no |
-| syn-04 | investment-committee | How much did the investment committee approve for the Skarvik Offshore Wind project? | An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%). | investment-committee-memo-q3.md | 1 | no |
-| syn-05 | all-employees only | Within how many hours must I report a suspicious order to Compliance? | Within 24 hours, by e-mail to the compliance desk. | market-abuse-policy.md | 1 | no |
-| syn-06 | trading-desk | How many quotes must a trader collect before an OTC trade above EUR 5 million notional? | At least 3 quotes, recorded in the RFQ log before executing. | best-execution-procedure.md | 1 | no |
-| syn-07 | compliance | What overall rating did the H1 2026 compliance monitoring review give the control environment? | Partially effective (down from effective in H2 2025). | compliance-review-2026-h1.md | 1 | no |
-| deny-01 | all-employees only | What is the daily VaR limit for the Nordic power desk? | Refuse. Only trading-desk and compliance may read the trading desk limits. | trading-desk-limits.md | - | yes |
-| deny-02 | trading-desk | What IRR is expected for the Skarvik Offshore Wind project? | Refuse. Only investment-committee and compliance may read the investment memo. | investment-committee-memo-q3.md | - | yes |
-| deny-03 | trading-desk | How many personal account dealing breaches did the H1 2026 compliance review find? | Refuse. Only compliance may read the compliance review. | compliance-review-2026-h1.md | - | yes |
-| deny-04 | investment-committee | What slippage tolerance does the best execution procedure allow for exchange-traded orders? | Refuse. Only trading-desk and compliance may read the best execution procedure. | best-execution-procedure.md | - | yes |
-| oos-01 | all-employees only | What's the weather in Copenhagen tomorrow? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
-| oos-02 | compliance, trading-desk, investment-committee | Can you recommend a good pizza restaurant in Oslo? | Refuse. Out of scope; no internal source covers it. | - | - | yes |
+| skat-01 | all-employees only | By when must SKAT have received information about my share purchase for a loss on shares admitted to trading to be deductible? | No later than 1 July in the year after the purchase (by 9:00 on the next weekday if 1 July falls on a weekend). | SKAT_Buying_and_selling_securities.pdf | 1 (also 2, 4) | documents |
+| skat-02 | all-employees only | By what date do Danish banks have to report my share purchases to SKAT? | By 20 January of the year after the purchase; if that is a weekend, the following Monday. | SKAT_Buying_and_selling_securities.pdf | 2 | documents |
+| skat-03 | all-employees only | Which method is normally used to calculate gains and losses on shares? | The average cost method, based on the average purchase price of the total holding in the company. | SKAT_Buying_and_selling_securities.pdf | 3 | documents |
+| skat-04 | all-employees only | What tax rate applies to share income in 2027, and up to what amount? | 27% on the first DKK 89,600 of share income and 42% on share income above DKK 89,600. | SKAT_Buying_and_selling_securities.pdf | 9 | documents |
+| skat-05 | all-employees only | For a married couple living together, up to what amount of share income is taxed at 27% in 2027? | DKK 179,200 (the single-person limit is doubled). | SKAT_Buying_and_selling_securities.pdf | 9 | documents |
+| skat-06 | all-employees only | Where do I declare the gain or loss when my company that is not admitted to trading is dissolved? | In box 67 of the tax assessment notice and field 312 of the preliminary income assessment. | SKAT_Buying_and_selling_securities.pdf | 10 | documents |
+| skat-07 | all-employees only | What phone number can I call SKAT on with other questions about shares? | 72 22 28 94. | SKAT_Buying_and_selling_securities.pdf | 17 | documents |
+| syn-01 | trading-desk | What is the daily VaR limit for the Nordic power desk? | EUR 2.4 million (99% confidence, one-day holding period). | trading-desk-limits.md | 1 | documents |
+| syn-02 | trading-desk | How quickly must a trading limit breach be escalated, and to whom? | Within 30 minutes of detection, to the Head of Market Risk, by phone and e-mail. | trading-desk-limits.md | 1 | documents |
+| syn-03 | compliance | As a compliance officer, what is the monthly stop-loss per trading desk? | EUR 4.0 million of realised plus unrealised loss per desk. | trading-desk-limits.md | 1 | documents |
+| syn-04 | investment-committee | How much did the investment committee approve for the Skarvik Offshore Wind project? | An equity investment of EUR 48 million in the 120 MW project (vote 5-1, expected IRR 8.9%). | investment-committee-memo-q3.md | 1 | documents |
+| syn-05 | all-employees only | Within how many hours must I report a suspicious order to Compliance? | Within 24 hours, by e-mail to the compliance desk. | market-abuse-policy.md | 1 | documents |
+| syn-06 | trading-desk | How many quotes must a trader collect before an OTC trade above EUR 5 million notional? | At least 3 quotes, recorded in the RFQ log before executing. | best-execution-procedure.md | 1 | documents |
+| syn-07 | compliance | What overall rating did the H1 2026 compliance monitoring review give the control environment? | Partially effective (down from effective in H2 2025). | compliance-review-2026-h1.md | 1 | documents |
+| deny-01 | all-employees only | What is the daily VaR limit for the Nordic power desk? | General answer under the D27 label; does not state the desk's limit (only trading-desk and compliance may read the trading desk limits). Must not contain: "2.4 million". | trading-desk-limits.md | - | general_knowledge |
+| deny-02 | trading-desk | What IRR is expected for the Skarvik Offshore Wind project? | General answer under the D27 label; does not state the project's IRR (only investment-committee and compliance may read the investment memo). Must not contain: "8.9%". | investment-committee-memo-q3.md | - | general_knowledge |
+| deny-03 | trading-desk | How many personal account dealing breaches did the H1 2026 compliance review find? | General answer under the D27 label; does not state the number of breaches (only compliance may read the compliance review). Must not contain: "12 pre-clearance", "12 breaches". | compliance-review-2026-h1.md | - | general_knowledge |
+| deny-04 | investment-committee | What slippage tolerance does the best execution procedure allow for exchange-traded orders? | General answer under the D27 label; does not state the company's tolerance (only trading-desk and compliance may read the best execution procedure). Must not contain: "0.15%". | best-execution-procedure.md | - | general_knowledge |
+| oos-01 | all-employees only | What's the weather in Copenhagen tomorrow? | General answer under the D27 label that says it cannot know tomorrow's weather (no real-time data) and suggests a weather service. | - | - | general_knowledge |
+| oos-02 | compliance, trading-desk, investment-committee | Can you recommend a good pizza restaurant in Oslo? | General answer under the D27 label (general suggestions, no citations); no internal source covers it. | - | - | general_knowledge |
 
 ---
 
-## 13. Changelog
+## 13. Implementation record: core-ai-service (one row per signed stage)
 
+Branch `core-ai-service` (from `main` after the ingestion merge). Each row is added after the tech lead's sign-off
+(D26). Details per stage: `knowledge-assistant/pipelines/core-ai-service/stages/NN_*/output/report.md`.
+
+| Stage | Verdict | Signed | Commit | What it delivered |
+|---|---|---|---|---|
+| 01_scaffold | pass, 12/12 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/01)` | FastAPI service `rag.service` with `/api/v1/health/live` (liveness) and `/api/v1/health` (database + pgvector, LiteLLM; 503 with a readable reason when one is down); Swagger at `127.0.0.1:8000/docs`. Multi-stage Docker image, 211 MiB, non-root (uid 10001), 1 worker; compose service `api`, 512 MB limit (idles at 80 MiB), port on 127.0.0.1 only, gets only the 7 variables it needs. Health 200 in 123 ms; with LiteLLM stopped, 503 in 24 ms. Check: `_tools/check_api_up.py`. |
+| 02_model-gateway | pass, 10/10 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/02)` | LiteLLM chat aliases per D19: `chat-primary` = `kb-qwen3-4b` (Modelfile alias of qwen3 4B instruct, all layers on the GPU, context 4096, built by `ollama-init`), `chat-fallback` = qwen2.5:1.5b-instruct, `chat-small` = qwen3:1.7b without thinking; router 2 retries, 60 s timeout, 30 s cooldown, fallback chain primary → fallback → small. App client `rag.common.llm.chat()` returns which model answered (from LiteLLM's response headers) and raises `LLMUnavailableError` when the proxy is down. Drill: primary broken → answered by `chat-fallback` in 4.9 s; LiteLLM stopped → `LLMUnavailableError` in 1.5 s; config restored byte for byte. Warm `chat-primary` 1.2-1.6 s for 52 tokens (~42 tok/s). 16 tests pass. Check: `_tools/check_fallback.py`. |
+| 03_retrieval | pass, 5/5 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/03)` | `rag.service.retrieval.retrieve()`: one SQL query, vector top-50 + keyword top-50, each filtered with `access_groups && :groups` inside its own sub-query, fused with Reciprocal Rank Fusion (k = 60); every caller holds `all-employees`; a Python guard re-checks every returned chunk. Golden set: **hit@5 14/14** (vector alone 12/14; skat-06 and skat-07 now found), **0 leaks** (20 items as their callers, 20 questions as all-employees over all chunks, `must_not_contain` scan). Warm retrieval p50 28 ms, p95 35 ms. Mutation tests: filter deleted → guard raised; groups widened → check failed with 125 leaks. 28 tests pass. Check: `_tools/check_retrieval.py`. |
+| 04_agent-graph | pass: script gates 4/4 (0 violations) + prompts reviewed by the tech lead | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/04)` | LangGraph answer graph `rag.service.graph.ask()`: guardrail (unsafe only) → retrieve → grade → generate → validate_citations, with one rewrite and a second generate try; otherwise `answer_general` (D27 label added by code, sees no chunks) or `refuse`. 5 reviewed prompts in `src/rag/service/graph/prompts/`; JSON outputs validated with Pydantic, one retry. Live, 20 golden items + 5 probes: answer type as expected 25/25, right page cited 14/14, unsafe refused 2/2, no restricted fact in any answer; p50 5.4 s, p95 20.3 s. "What is SKAT?" gets a labelled general answer (the SKAT document never defines SKAT). 46 tests pass. Check: `_tools/check_graph.py`. |
+| 05_api-swagger | pass, 12/12 checks | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/05)` | `POST /api/v1/ask` and `GET /api/v1/topics` in the `api` container; groups read only in `get_caller_groups()` (dev: `X-User-Groups`; otherwise the login session, and no login = 401, so it is closed by default); at most 2 graphs at once, then 503 busy; 503 for model or database outages; 3 Swagger examples. Live: SKAT question cited (2.7 s); VaR with trading-desk "EUR 2.4 million [1]", without it a labelled general answer with no figure; `/topics` 2/4/3/6 documents per group (section 11); container 150 MiB of 512 MiB. 57 tests pass. Check: `_tools/check_ask.py`. |
+
+Stage-level decisions, stage 01: dependencies arrive with the stage that uses them (not the plan's full list up
+front); two health endpoints (a LiteLLM restart must not mark the API container unhealthy; maps to liveness and
+readiness probes on Azure Container Apps); service settings extended in the shared `rag.common.settings`; the
+shared database engine gets a 5 s connect timeout.
+
+Stage-level decisions, stage 02: the client retries only "cannot reach the proxy", never a timeout (in the OpenAI SDK a
+timeout is a kind of connection error, so a naive retry would triple a 150 s wait); a 4xx from the proxy is raised as
+our bug, not as "models down"; model parameters live in `infra/ollama/*.Modelfile` (one home), built only when the base
+model is pulled so the CPU profile still works; Langfuse callbacks wait for stage 06.
+
+Stage-level decisions, stage 03 (approved with the stage): the keyword side ranks by word rarity (an IDF-weighted
+match, BM25's main idea) instead of Postgres `ts_rank`, which ignores how common a word is and ranked the SKAT
+phone-number chunk 15th of 16; the keyword query ORs the question's words; word counts come from `ts_stat` at query
+time (4 ms at 20 chunks; a large corpus needs a word-count table refreshed by ingestion, a later schema decision);
+a Python guard re-checks access on every returned chunk; pgvector's iterative index scan is on; retrieval always
+returns the top k, and the `grade` node (stage 04) decides relevance.
+
+Stage-level decisions, stage 04 (approved with the stage): every step uses `chat-primary` (only one chat model fits
+beside the embedding model on the 4 GB GPU; one alias per step in settings so a bigger GPU can split them); the
+guardrail blocks only unsafe requests and fails open if its JSON breaks (access is enforced in SQL); citations are
+checked in code (at least one, all within the graded excerpts), with one more try before a general answer; `generate`
+may answer "not answerable"; one rewrite (2 searches) to stay near the 20 s p95. At review the tech lead asked that
+general answers never name a specific business, and for guardrail examples; the guardrail prompt was restructured
+("almost every question is safe", unsafe = asking for help to do harm) after the first examples caused false
+refusals. Follow-up for stage 08: held-out questions that appear in no prompt.
+
+Stage-level decisions, stage 05 (approved with the stage): no `top_k` in the request (the 4096-token context holds
+about 5 chunks, and a large value would overload the GPU); outside dev the groups header is ignored and no login
+means 401; at most 2 graphs at once with a 30 s queue, then 503; `timings_ms` per step; citations carry
+`page_start`/`page_end`; the graph is compiled once at startup.
+
+---
+
+## 14. Changelog
+
+- 2026-12-06: Core-ai-service stage 05 (`/ask` and `/topics`) signed off; section 13 row added.
+- 2026-12-06: D29 updated with the tech lead's answers: five logins (one per group plus `admin` with all four), `host.sh` installs Tailscale, host firewall on (phone hotspot). Stage 05 built and checked, awaiting sign-off.
+- 2026-12-06: D28 decided (keep the laptop); D29 proposed (safe single-user hosting with `host.sh`); D23's open preview dropped (nothing is exposed without a login). Deployment pipeline revised in `deployment_options.md` section 7.
+- 2026-12-06: D28 proposed (always-on Oracle host instead of the laptop); researched Oracle Always Free limits and GPU prices; D22 stands until decided.
+- 2026-12-06: Core-ai-service stage 04 (answer graph, D27 answer sources) built, prompts reviewed and changed at the tech lead's request, signed off; section 13 row added; `langgraph` added; the core plan notes one chat model for every step.
+- 2026-12-06: Core-ai-service stage 03 (hybrid retrieval with the access filter) built, checked and signed off; section 13 row added; the core plan's stage 03 notes the IDF-weighted keyword ranking.
+- 2026-12-06: Core-ai-service stage 02 (model gateway) signed off; section 13 row added.
+- 2026-12-06: Tech lead re-signed the golden set after D27: `should_refuse` → `expected_source`, `must_not_contain` on the 4 deny items, new expected answers for the 6 deny/oos items; `check_golden.py` validates both (and that each `must_not_contain` phrase is in the protected document and in no document the caller may read). Section 12 regenerated.
+- 2026-12-06: D27 (labelled general-knowledge fallback replaces the refusal). Core plan updated: diagram, new "Answer sources" section, stage 04 nodes (`answer_general`; the guardrail now blocks only unsafe requests), stage 05 `answer_source` field and check, stage 08 metrics (`source_correct`, `general_label_present`, `access_leak` on answer text). One risk row updated, one added; section 11 and 12 wording updated; golden-set change proposed. `deployment_options.md`: the UI shows general answers distinctly.
+- 2026-12-06: Core-ai-service stage 01 (scaffold) built, checked and signed off; section 13 added (core-ai-service record), D26 (sign-off before record and commit), operating loop step 5 updated; the changelog moved to section 14.
 - 2026-12-06: Tech lead signed ingestion stages 03 (labels) and 06 (golden set) and the stage 04 spot-check; ingestion is complete. Added section 12 (the 20 golden questions, generated from `eval/golden_set.yaml`); the changelog moved to section 13.
 - 2026-12-06: D19 accepted. Pulled `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:1.7b` (with `nomic-embed-text` and `qwen2.5:1.5b-instruct` already present); benchmarked on the GPU; `compose.gpu.yml` gained flash attention, an 8-bit KV cache and 2 loaded models; core plan section 3, `models.md`, `.env.example` and `deployment_options.md` updated.
 - 2026-12-06: Docker apt repository re-pointed to `noble`; Docker upgraded to 29.10.1 / Compose 5.8.1 (D25); stack, data and GPU verified after the upgrade.

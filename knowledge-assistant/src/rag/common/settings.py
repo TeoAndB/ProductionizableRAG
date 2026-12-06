@@ -24,6 +24,36 @@ class Settings(BaseSettings):
     embed_dim: int = 768
     embed_batch_size: int = 32
 
+    # Core AI Service (core-ai-service stage 01)
+    # "dev" allows the X-User-Groups header (D21/D23); any other value will require a token
+    app_env: str = "dev"
+    app_version: str = "0.1.0"
+    health_timeout_s: float = 3.0
+
+    # Chat client (core-ai-service stage 02). Above LiteLLM's 60 s router timeout, so the proxy's fallback
+    # chain gets to finish before the client gives up.
+    llm_timeout_s: float = 150.0
+    llm_connect_timeout_s: float = 2.0
+
+    # Retrieval (core-ai-service stage 03): candidates per search, fused with Reciprocal Rank Fusion
+    retrieval_top_k: int = 5
+    retrieval_candidates: int = 50
+    rrf_k: int = 60
+
+    # Answer graph (core-ai-service stage 04). One chat model for every step by default: on the 4 GB GPU
+    # only one chat model fits next to the embedding model, and switching costs seconds (stage 04 report).
+    guardrail_alias: str = "chat-primary"
+    grade_alias: str = "chat-primary"
+    rewrite_alias: str = "chat-primary"
+    generate_alias: str = "chat-primary"
+    general_alias: str = "chat-primary"
+    max_retrieval_attempts: int = 2  # the first search + at most one rewritten search
+    max_generate_attempts: int = 2  # a second try when the citations don't check out
+
+    # /ask (core-ai-service stage 05): graphs running at once; the GPU serves one model call at a time anyway
+    ask_max_concurrent: int = 2
+    ask_queue_timeout_s: float = 30.0  # waiting longer than this -> 503 busy
+
     @property
     def database_url(self) -> str:
         return (

@@ -1,0 +1,19 @@
+# Only pyproject.toml, poetry.lock and src/ are copied into the image; everything else stays out of the context.
+.env
+.env.*
+!.env.example
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+data/
+eval/
+pipelines/
+infra/
+tests/
+_tools/
+_shared/
+_templates/
+*.md

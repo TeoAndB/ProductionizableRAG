@@ -16,13 +16,16 @@ Code never names an Ollama model: it calls the LiteLLM proxy (`http://localhost:
 - Batch size 32 per request (`load.py`).
 - Changing the model or the prefixes requires re-running ingestion stage 05 for every document.
 
-## Chat models (aliases added by core-ai-service stage 02, not by ingestion)
+## Chat models (aliases added by core-ai-service stage 02; client: `src/rag/common/llm.py`)
 
 | Alias | Ollama tag | Role |
 |---|---|---|
-| `chat-primary` | `qwen3:4b-instruct-2507-q4_K_M`, served as Modelfile alias `kb-qwen3-4b` (`num_gpu 99`, `num_ctx 4096`) | primary (GPU profile) |
+| `chat-primary` | `qwen3:4b-instruct-2507-q4_K_M`, served as Modelfile alias `kb-qwen3-4b` (`infra/ollama/kb-qwen3-4b.Modelfile`: `num_gpu 99`, `num_ctx 4096`; built by `ollama-init`) | primary (GPU profile) |
 | `chat-fallback` | `qwen2.5:1.5b-instruct` | fallback; the only chat model in the CPU profile |
-| `chat-small` | `qwen3:1.7b`, called with thinking off (`think: false`) | last local fallback (GPU profile) |
+| `chat-small` | `qwen3:1.7b`, called with thinking off (`think: false` in the LiteLLM config, verified in stage 02) | last local fallback (GPU profile) |
+
+Fallback chain (LiteLLM router): `chat-primary -> chat-fallback -> chat-small`; 2 retries per model, 60 s timeout,
+30 s cooldown after 2 fails. The app reads which alias answered from the `x-litellm-model-group` response header.
 
 Models and licences: D19 (accepted 2026-12-06). All are Apache-2.0. `qwen2.5:3b-instruct` (Qwen Research licence) and
 `llama3.2:3b` (Llama community licence) are no longer used. `qwen3:4b` is the `instruct-2507` variant: it answers

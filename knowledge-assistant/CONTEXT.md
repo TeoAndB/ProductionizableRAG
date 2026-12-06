@@ -5,8 +5,8 @@ Three pipelines share one factory and one Poetry project. They run in order:
 | Order | Pipeline | Delivers | Status |
 |---|---|---|---|
 | 1 | [ingestion](pipelines/ingestion/CONTEXT.md) | running stores, schema, labelled docs, chunks, vectors in Postgres, golden set | complete 2026-12-06: all 6 checks pass (03 and 06 signed by the tech lead) |
-| 2 | core-ai-service | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | planned, not scaffolded (plan: `../plans/core_ai_service_icm_plan.md`) |
-| 3 | deployment | Swagger preview over Tailscale (after core 05), UI + login (after core 08), deploy | planned, not scaffolded (plan: `../plans/deployment_options.md` section 7) |
+| 2 | [core-ai-service](pipelines/core-ai-service/CONTEXT.md) | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | in progress (01-05 signed) |
+| 3 | deployment | secure single-user hosting on the laptop with login and `host.sh` (after core 05, D29), operations (backup, monitoring) | planned, not scaffolded (plan: `../plans/deployment_options.md` section 7) |
 
 Ingestion stage 01 brings up the infrastructure (PostgreSQL + pgvector, Ollama, LiteLLM proxy) that the
 core service reuses.
