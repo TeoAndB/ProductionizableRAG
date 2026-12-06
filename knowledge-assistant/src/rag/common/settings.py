@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 150.0
     llm_connect_timeout_s: float = 2.0
 
+    # Retrieval (core-ai-service stage 03): candidates per search, fused with Reciprocal Rank Fusion
+    retrieval_top_k: int = 5
+    retrieval_candidates: int = 50
+    rrf_k: int = 60
+
     @property
     def database_url(self) -> str:
         return (

@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Approve core-ai-service stage 03 (including the IDF-weighted keyword ranking). | Section 13, stage 03 `check.md` |
+| 2026-12-06 | Start core-ai-service stage 03. | Stage 03 contract and report |
 | 2026-12-06 | Re-sign the golden set (D27 change) and approve core-ai-service stage 02. | Section 12, `eval/golden_set.yaml`, ingestion stage 06 `check.md`; section 13, stage 02 `check.md` |
 | 2026-12-06 | When asked e.g. "What is SKAT?" and no internal source can be used, the model should still answer, but say that the answer comes from its own general knowledge, not from the company's internal knowledge, because it has no access to it or could not retrieve the relevant information. | D27, risk register, core plan ("Answer sources", stages 04, 05, 08) |
 | 2026-12-06 | Approve core-ai-service stage 01. | Section 13, stage 01 `check.md` |
@@ -365,6 +367,7 @@ Branch `core-ai-service` (from `main` after the ingestion merge). Each row is ad
 |---|---|---|---|---|
 | 01_scaffold | pass, 12/12 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/01)` | FastAPI service `rag.service` with `/api/v1/health/live` (liveness) and `/api/v1/health` (database + pgvector, LiteLLM; 503 with a readable reason when one is down); Swagger at `127.0.0.1:8000/docs`. Multi-stage Docker image, 211 MiB, non-root (uid 10001), 1 worker; compose service `api`, 512 MB limit (idles at 80 MiB), port on 127.0.0.1 only, gets only the 7 variables it needs. Health 200 in 123 ms; with LiteLLM stopped, 503 in 24 ms. Check: `_tools/check_api_up.py`. |
 | 02_model-gateway | pass, 10/10 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/02)` | LiteLLM chat aliases per D19: `chat-primary` = `kb-qwen3-4b` (Modelfile alias of qwen3 4B instruct, all layers on the GPU, context 4096, built by `ollama-init`), `chat-fallback` = qwen2.5:1.5b-instruct, `chat-small` = qwen3:1.7b without thinking; router 2 retries, 60 s timeout, 30 s cooldown, fallback chain primary → fallback → small. App client `rag.common.llm.chat()` returns which model answered (from LiteLLM's response headers) and raises `LLMUnavailableError` when the proxy is down. Drill: primary broken → answered by `chat-fallback` in 4.9 s; LiteLLM stopped → `LLMUnavailableError` in 1.5 s; config restored byte for byte. Warm `chat-primary` 1.2-1.6 s for 52 tokens (~42 tok/s). 16 tests pass. Check: `_tools/check_fallback.py`. |
+| 03_retrieval | pass, 5/5 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/03)` | `rag.service.retrieval.retrieve()`: one SQL query, vector top-50 + keyword top-50, each filtered with `access_groups && :groups` inside its own sub-query, fused with Reciprocal Rank Fusion (k = 60); every caller holds `all-employees`; a Python guard re-checks every returned chunk. Golden set: **hit@5 14/14** (vector alone 12/14; skat-06 and skat-07 now found), **0 leaks** (20 items as their callers, 20 questions as all-employees over all chunks, `must_not_contain` scan). Warm retrieval p50 28 ms, p95 35 ms. Mutation tests: filter deleted → guard raised; groups widened → check failed with 125 leaks. 28 tests pass. Check: `_tools/check_retrieval.py`. |
 
 Stage-level decisions, stage 01: dependencies arrive with the stage that uses them (not the plan's full list up
 front); two health endpoints (a LiteLLM restart must not mark the API container unhealthy; maps to liveness and
@@ -376,10 +379,18 @@ timeout is a kind of connection error, so a naive retry would triple a 150 s wai
 our bug, not as "models down"; model parameters live in `infra/ollama/*.Modelfile` (one home), built only when the base
 model is pulled so the CPU profile still works; Langfuse callbacks wait for stage 06.
 
+Stage-level decisions, stage 03 (approved with the stage): the keyword side ranks by word rarity (an IDF-weighted
+match, BM25's main idea) instead of Postgres `ts_rank`, which ignores how common a word is and ranked the SKAT
+phone-number chunk 15th of 16; the keyword query ORs the question's words; word counts come from `ts_stat` at query
+time (4 ms at 20 chunks; a large corpus needs a word-count table refreshed by ingestion, a later schema decision);
+a Python guard re-checks access on every returned chunk; pgvector's iterative index scan is on; retrieval always
+returns the top k, and the `grade` node (stage 04) decides relevance.
+
 ---
 
 ## 14. Changelog
 
+- 2026-12-06: Core-ai-service stage 03 (hybrid retrieval with the access filter) built, checked and signed off; section 13 row added; the core plan's stage 03 notes the IDF-weighted keyword ranking.
 - 2026-12-06: Core-ai-service stage 02 (model gateway) signed off; section 13 row added.
 - 2026-12-06: Tech lead re-signed the golden set after D27: `should_refuse` → `expected_source`, `must_not_contain` on the 4 deny items, new expected answers for the 6 deny/oos items; `check_golden.py` validates both (and that each `must_not_contain` phrase is in the protected document and in no document the caller may read). Section 12 regenerated.
 - 2026-12-06: D27 (labelled general-knowledge fallback replaces the refusal). Core plan updated: diagram, new "Answer sources" section, stage 04 nodes (`answer_general`; the guardrail now blocks only unsafe requests), stage 05 `answer_source` field and check, stage 08 metrics (`source_correct`, `general_label_present`, `access_leak` on answer text). One risk row updated, one added; section 11 and 12 wording updated; golden-set change proposed. `deployment_options.md`: the UI shows general answers distinctly.

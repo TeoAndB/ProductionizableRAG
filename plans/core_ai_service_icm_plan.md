@@ -4,7 +4,7 @@ Goal: a containerized RAG service (FastAPI + uvicorn) with a Swagger UI where yo
 topic. It returns cited answers from PostgreSQL + pgvector, respects access groups, calls local models
 through a LiteLLM proxy with retry and fallback, and is traced and evaluated in Langfuse.
 
-Status: in progress on branch `core-ai-service` (stages 01-02 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
+Status: in progress on branch `core-ai-service` (stages 01-03 signed 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
 Prerequisite: [knowledge ingestion pipeline](knowledge_ingestion_icm_plan.md) passed through stage 06.
 The workspace layout and shared factory (`_shared/`) are defined there and are not repeated here.
 
@@ -162,7 +162,7 @@ The service must keep working fully offline without them.
 
 ### 03_retrieval: hybrid search with access filter
 - **Reads:** `_shared/db-schema.md`, `_shared/access-model.md`, `eval/golden_set.yaml`, course `src/services/opensearch/query_builder.py` (for the hybrid/RRF idea).
-- **Builds:** `retrieval.py`: one SQL query that combines a vector top-50 (`embedding <=> :qvec`) and a full-text top-50 (`ts_rank` on `content_tsv`), fuses them with Reciprocal Rank Fusion (k=60), and applies **`WHERE access_groups && :user_groups`** inside both sub-queries. It returns `RetrievedChunk(chunk_id, document_title, source_path, page_start, page_end, content, score)`.
+- **Builds:** `retrieval.py`: one SQL query that combines a vector top-50 (`embedding <=> :qvec`) and a keyword top-50 on `content_tsv` (built: ranked by word rarity, an IDF-weighted match, because `ts_rank` ignores how common a word is; see the stage 03 report), fuses them with Reciprocal Rank Fusion (k=60), and applies **`WHERE access_groups && :user_groups`** inside both sub-queries. It returns `RetrievedChunk(chunk_id, document_title, source_path, page_start, page_end, content, score)`.
 - **Check:** see the example contract above: hit@5 ≥ 0.8, and **0** unauthorized chunks for the golden set's access items (`deny-*`).
 
 ### Answer sources (D27, tech lead's instruction of 2026-12-06)
