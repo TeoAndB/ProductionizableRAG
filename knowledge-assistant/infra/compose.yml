@@ -57,9 +57,10 @@ services:
     environment:
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-nomic-embed-text qwen2.5:1.5b-instruct}
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - 'for m in $$OLLAMA_PULL_MODELS; do echo "pulling $$m"; ollama pull "$$m" || exit 1; done; ollama list'
+    # Pulls OLLAMA_PULL_MODELS, then builds the Modelfile aliases in infra/ollama/ (see init.sh there).
+    entrypoint: ["/bin/sh", "/modelfiles/init.sh"]
+    volumes:
+      - ./ollama:/modelfiles:ro
     deploy:
       resources:
         limits:

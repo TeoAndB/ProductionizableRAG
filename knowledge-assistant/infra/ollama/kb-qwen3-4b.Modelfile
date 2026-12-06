@@ -1,0 +1,5 @@
+# chat-primary (D19): qwen3 4B instruct, pinned fully on the GPU. Measured on the RTX 3050 4 GB: without
+# num_gpu Ollama keeps 15% on the CPU (12 tok/s); with it, 100% GPU at ~36 tok/s. Created by ollama-init.
+FROM qwen3:4b-instruct-2507-q4_K_M
+PARAMETER num_gpu 99
+PARAMETER num_ctx 4096

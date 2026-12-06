@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     health_timeout_s: float = 3.0
 
+    # Chat client (core-ai-service stage 02). Above LiteLLM's 60 s router timeout, so the proxy's fallback
+    # chain gets to finish before the client gives up.
+    llm_timeout_s: float = 150.0
+    llm_connect_timeout_s: float = 2.0
+
     @property
     def database_url(self) -> str:
         return (

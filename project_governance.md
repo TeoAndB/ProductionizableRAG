@@ -364,16 +364,23 @@ Branch `core-ai-service` (from `main` after the ingestion merge). Each row is ad
 | Stage | Verdict | Signed | Commit | What it delivered |
 |---|---|---|---|---|
 | 01_scaffold | pass, 12/12 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/01)` | FastAPI service `rag.service` with `/api/v1/health/live` (liveness) and `/api/v1/health` (database + pgvector, LiteLLM; 503 with a readable reason when one is down); Swagger at `127.0.0.1:8000/docs`. Multi-stage Docker image, 211 MiB, non-root (uid 10001), 1 worker; compose service `api`, 512 MB limit (idles at 80 MiB), port on 127.0.0.1 only, gets only the 7 variables it needs. Health 200 in 123 ms; with LiteLLM stopped, 503 in 24 ms. Check: `_tools/check_api_up.py`. |
+| 02_model-gateway | pass, 10/10 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/02)` | LiteLLM chat aliases per D19: `chat-primary` = `kb-qwen3-4b` (Modelfile alias of qwen3 4B instruct, all layers on the GPU, context 4096, built by `ollama-init`), `chat-fallback` = qwen2.5:1.5b-instruct, `chat-small` = qwen3:1.7b without thinking; router 2 retries, 60 s timeout, 30 s cooldown, fallback chain primary → fallback → small. App client `rag.common.llm.chat()` returns which model answered (from LiteLLM's response headers) and raises `LLMUnavailableError` when the proxy is down. Drill: primary broken → answered by `chat-fallback` in 4.9 s; LiteLLM stopped → `LLMUnavailableError` in 1.5 s; config restored byte for byte. Warm `chat-primary` 1.2-1.6 s for 52 tokens (~42 tok/s). 16 tests pass. Check: `_tools/check_fallback.py`. |
 
 Stage-level decisions, stage 01: dependencies arrive with the stage that uses them (not the plan's full list up
 front); two health endpoints (a LiteLLM restart must not mark the API container unhealthy; maps to liveness and
 readiness probes on Azure Container Apps); service settings extended in the shared `rag.common.settings`; the
 shared database engine gets a 5 s connect timeout.
 
+Stage-level decisions, stage 02: the client retries only "cannot reach the proxy", never a timeout (in the OpenAI SDK a
+timeout is a kind of connection error, so a naive retry would triple a 150 s wait); a 4xx from the proxy is raised as
+our bug, not as "models down"; model parameters live in `infra/ollama/*.Modelfile` (one home), built only when the base
+model is pulled so the CPU profile still works; Langfuse callbacks wait for stage 06.
+
 ---
 
 ## 14. Changelog
 
+- 2026-12-06: Core-ai-service stage 02 (model gateway) signed off; section 13 row added.
 - 2026-12-06: Tech lead re-signed the golden set after D27: `should_refuse` → `expected_source`, `must_not_contain` on the 4 deny items, new expected answers for the 6 deny/oos items; `check_golden.py` validates both (and that each `must_not_contain` phrase is in the protected document and in no document the caller may read). Section 12 regenerated.
 - 2026-12-06: D27 (labelled general-knowledge fallback replaces the refusal). Core plan updated: diagram, new "Answer sources" section, stage 04 nodes (`answer_general`; the guardrail now blocks only unsafe requests), stage 05 `answer_source` field and check, stage 08 metrics (`source_correct`, `general_label_present`, `access_leak` on answer text). One risk row updated, one added; section 11 and 12 wording updated; golden-set change proposed. `deployment_options.md`: the UI shows general answers distinctly.
 - 2026-12-06: Core-ai-service stage 01 (scaffold) built, checked and signed off; section 13 added (core-ai-service record), D26 (sign-off before record and commit), operating loop step 5 updated; the changelog moved to section 14.

@@ -11,7 +11,7 @@ orchestrates the build.
 | Stage | Job | Check |
 |---|---|---|
 | [01_scaffold](stages/01_scaffold/CONTEXT.md) | FastAPI app, settings, health endpoints, Dockerfile, compose `api` | script `_tools/check_api_up.py` |
-| 02_model-gateway | LiteLLM chat aliases (D19), retries, fallbacks, app LLM client | script (fallback drill) |
+| [02_model-gateway](stages/02_model-gateway/CONTEXT.md) | LiteLLM chat aliases (D19), retries, fallbacks, app LLM client | script `_tools/check_fallback.py` (fallback drill) |
 | 03_retrieval | hybrid search + access filter | script |
 | 04_agent-graph | LangGraph nodes, prompts, structured outputs | tests + **person** reviews prompts |
 | 05_api-swagger | `/ask`, schemas, Swagger examples; then deployment `01_tailnet-preview` (D23) | script |

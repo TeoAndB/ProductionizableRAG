@@ -1,6 +1,5 @@
 # LiteLLM proxy: the only model endpoint (D4). Aliases and their reasons: _shared/models.md.
-# Ingestion stage 01 defines the `embed` alias only; chat aliases, retries and fallbacks are added by
-# core-ai-service stage 02.
+# Ingestion stage 01 added `embed`; core-ai-service stage 02 added the chat aliases, retries and fallbacks (D19).
 model_list:
   - model_name: embed
     litellm_params:
@@ -9,9 +8,33 @@ model_list:
     model_info:
       mode: embedding   # makes /health probe with an embedding call, not a chat call
 
+  # Chat models (D19, all Apache-2.0). kb-qwen3-4b is the Modelfile alias in infra/ollama/ (pinned on the GPU).
+  - model_name: chat-primary
+    litellm_params:
+      model: ollama_chat/kb-qwen3-4b
+      api_base: http://ollama:11434
+  - model_name: chat-fallback
+    litellm_params:
+      model: ollama_chat/qwen2.5:1.5b-instruct
+      api_base: http://ollama:11434
+  - model_name: chat-small
+    litellm_params:
+      model: ollama_chat/qwen3:1.7b
+      api_base: http://ollama:11434
+      think: false      # hybrid reasoning model: answer directly (checked in stage 02)
+
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
 
+router_settings:
+  num_retries: 2          # retry the same model on transient errors
+  timeout: 60             # seconds per call; a cold kb-qwen3-4b load takes up to ~50 s
+  allowed_fails: 2        # then the deployment cools down
+  cooldown_time: 30
+  fallbacks:
+    - chat-primary: [chat-fallback, chat-small]
+
 litellm_settings:
   drop_params: true
-  request_timeout: 120   # CPU embedding of a 32-chunk batch can be slow
+  request_timeout: 120    # CPU embedding of a 32-chunk batch can be slow
+  # Langfuse callbacks (model-level traces) are added in stage 06, when the keys exist.
