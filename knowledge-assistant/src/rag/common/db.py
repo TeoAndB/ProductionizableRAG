@@ -61,7 +61,9 @@ class Document(Base):
 
 class Chunk(Base):
     __tablename__ = "chunks"
-    __table_args__ = (UniqueConstraint("document_id", "chunk_index", name="chunks_document_id_chunk_index_key"),)
+    __table_args__ = (
+        UniqueConstraint("document_id", "chunk_index", name="chunks_document_id_chunk_index_key"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")

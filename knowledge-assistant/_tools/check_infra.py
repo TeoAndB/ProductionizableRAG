@@ -41,7 +41,8 @@ def main() -> int:
     # 1. pg_isready inside the postgres container
     p = subprocess.run(
         [*COMPOSE, "exec", "-T", "postgres", "pg_isready", "-U", s.postgres_user, "-d", s.postgres_db],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     results.append(("pg_isready", p.returncode == 0, (p.stdout + p.stderr).strip()))
 
@@ -55,7 +56,9 @@ def main() -> int:
         results.append(("CREATE EXTENSION vector", False, repr(e)))
 
     # 3. ollama-init finished with exit code 0 (models pulled)
-    p = subprocess.run([*COMPOSE, "ps", "-a", "--format", "json", "ollama-init"], capture_output=True, text=True)
+    p = subprocess.run(
+        [*COMPOSE, "ps", "-a", "--format", "json", "ollama-init"], capture_output=True, text=True
+    )
     try:
         rows = [json.loads(line) for line in p.stdout.splitlines() if line.strip()]
         st = rows[0] if rows else {}
@@ -68,14 +71,17 @@ def main() -> int:
     try:
         h = http_json(f"{s.litellm_base_url}/health", s.litellm_master_key)
         ok = h.get("healthy_count", 0) >= 1 and h.get("unhealthy_count", 1) == 0
-        results.append(("LiteLLM /health", ok, f"healthy={h.get('healthy_count')} unhealthy={h.get('unhealthy_count')}"))
+        results.append(
+            ("LiteLLM /health", ok, f"healthy={h.get('healthy_count')} unhealthy={h.get('unhealthy_count')}")
+        )
     except Exception as e:  # noqa: BLE001
         results.append(("LiteLLM /health", False, repr(e)))
 
     # 5. one embed call returns 768 floats
     try:
         r = http_json(
-            f"{s.litellm_base_url}/v1/embeddings", s.litellm_master_key,
+            f"{s.litellm_base_url}/v1/embeddings",
+            s.litellm_master_key,
             {"model": s.embed_alias, "input": ["search_query: deadline for share purchase information"]},
         )
         vec = r["data"][0]["embedding"]
@@ -86,8 +92,16 @@ def main() -> int:
 
     failed = [name for name, ok, _ in results if not ok]
     verdict = "pass" if not failed else f"fail: {', '.join(failed)}"
-    lines = [verdict, "", f"# 01_infra - check ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)", "",
-             "Command: `.venv/bin/python _tools/check_infra.py`", "", "| Check | Result | Detail |", "|---|---|---|"]
+    lines = [
+        verdict,
+        "",
+        f"# 01_infra - check ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
+        "",
+        "Command: `.venv/bin/python _tools/check_infra.py`",
+        "",
+        "| Check | Result | Detail |",
+        "|---|---|---|",
+    ]
     lines += [f"| {n} | {'ok' if ok else 'FAIL'} | {d.replace('|', '/')} |" for n, ok, d in results]
     OUT.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

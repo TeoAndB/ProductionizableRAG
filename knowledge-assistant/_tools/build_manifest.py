@@ -75,16 +75,18 @@ def build() -> list[dict]:
             raise SystemExit(f"no labels for data/raw/{rel}: add it to data/labels.yaml")
         lab = labels[rel]
         d = describe(p)
-        entries.append({
-            "path": f"data/raw/{rel}",
-            "title": d["title"],
-            "source_type": d["source_type"],
-            "department": lab["department"],
-            "access_groups": list(lab["access_groups"]),
-            "sha256": d["sha256"],
-            "language": lab.get("language", "en"),
-            "is_synthetic": d["is_synthetic"],
-        })
+        entries.append(
+            {
+                "path": f"data/raw/{rel}",
+                "title": d["title"],
+                "source_type": d["source_type"],
+                "department": lab["department"],
+                "access_groups": list(lab["access_groups"]),
+                "sha256": d["sha256"],
+                "language": lab.get("language", "en"),
+                "is_synthetic": d["is_synthetic"],
+            }
+        )
     return entries
 
 

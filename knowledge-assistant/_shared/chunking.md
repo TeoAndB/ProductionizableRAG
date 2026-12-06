@@ -22,7 +22,7 @@ Pattern borrowed from the course's `text_chunker.py` (word windows with overlap)
 | window | **400 words** of body text |
 | overlap | **60 words** (step = 340) |
 | boundary | never cross a document boundary |
-| short tail | if the last window would be under 40 words, it is merged into the previous chunk (so a body is at most **440 words**) |
+| short tail | if the last window adds fewer than 40 words beyond the previous chunk, those words are appended to the previous chunk instead (so a body is at most **439 words**; the check allows 440) |
 | minimum | a chunk under **40 words** is dropped (only possible for a document shorter than 40 words) |
 | pages | `page_start` = page of the first body word, `page_end` = page of the last body word (1-based) |
 | prefix | `content` = `"<document title>\n\n<body>"` so each chunk carries its context |

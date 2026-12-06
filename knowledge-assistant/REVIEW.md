@@ -28,3 +28,12 @@ Questions to decide while reviewing:
   criticises? (agent: yes, it names internal control failures)
 - If a label changes: edit `data/labels.yaml`, run `.venv/bin/python _tools/build_manifest.py`, then re-run
   stages 04 and 05 (their checks re-verify the groups).
+
+## 2. Stage 04: spot-check 5 chunks for broken text
+
+Where: [spot_check.md](pipelines/ingestion/stages/04_parse-chunk/output/spot_check.md) (5 chunks, seed 42),
+agent notes in the [04 report](pipelines/ingestion/stages/04_parse-chunk/output/report.md).
+The script check passed, so `check.md` says `pass`; this read is the plan's extra person step.
+Look for: split words, leftover headers/footers, garbled characters, wrong page ranges. Known and accepted
+by the agent: the page-1 breadcrumb line in SKAT chunk 0, markdown `##`/`**` kept in synthetic chunks.
+If you find a problem: fix `src/rag/ingestion/parse.py`, re-run stage 04, then stage 05.

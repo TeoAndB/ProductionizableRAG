@@ -99,7 +99,13 @@ def main() -> int:
 
     # generated tsvector + vector dim
     tsv = live.get("chunks", {}).get("content_tsv", {})
-    results.append(("content_tsv is GENERATED STORED", tsv.get("generated") == "s", f"attgenerated={tsv.get('generated')!r}"))
+    results.append(
+        (
+            "content_tsv is GENERATED STORED",
+            tsv.get("generated") == "s",
+            f"attgenerated={tsv.get('generated')!r}",
+        )
+    )
     emb = live.get("chunks", {}).get("embedding", {})
     results.append(("embedding dim = 768", emb.get("type") == "vector(768)", str(emb.get("type"))))
 
@@ -134,9 +140,16 @@ def main() -> int:
 
     failed = [n for n, ok, _ in results if not ok]
     verdict = "pass" if not failed else f"fail: {', '.join(failed)}"
-    lines = [verdict, "", f"# 02_schema - check ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)", "",
-             "Command: `.venv/bin/python _tools/check_schema.py` (contract parsed from `_shared/db-schema.md`)",
-             "", "| Check | Result | Detail |", "|---|---|---|"]
+    lines = [
+        verdict,
+        "",
+        f"# 02_schema - check ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
+        "",
+        "Command: `.venv/bin/python _tools/check_schema.py` (contract parsed from `_shared/db-schema.md`)",
+        "",
+        "| Check | Result | Detail |",
+        "|---|---|---|",
+    ]
     lines += [f"| {n} | {'ok' if ok else 'FAIL'} | {d.replace('|', '/')} |" for n, ok, d in results]
     OUT.write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
