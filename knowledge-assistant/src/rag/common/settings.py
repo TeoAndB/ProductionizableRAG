@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     embed_dim: int = 768
     embed_batch_size: int = 32
 
+    # Core AI Service (core-ai-service stage 01)
+    # "dev" allows the X-User-Groups header (D21/D23); any other value will require a token
+    app_env: str = "dev"
+    app_version: str = "0.1.0"
+    health_timeout_s: float = 3.0
+
     @property
     def database_url(self) -> str:
         return (

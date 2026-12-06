@@ -4,7 +4,7 @@ Goal: a containerized RAG service (FastAPI + uvicorn) with a Swagger UI where yo
 topic. It returns cited answers from PostgreSQL + pgvector, respects access groups, calls local models
 through a LiteLLM proxy with retry and fallback, and is traced and evaluated in Langfuse.
 
-Status: plan only, nothing implemented. Governance and decisions: [project_governance.md](../project_governance.md).
+Status: in progress on branch `core-ai-service` (stage 01 built 2026-12-06). Governance and decisions: [project_governance.md](../project_governance.md).
 Prerequisite: [knowledge ingestion pipeline](knowledge_ingestion_icm_plan.md) passed through stage 06.
 The workspace layout and shared factory (`_shared/`) are defined there and are not repeated here.
 
@@ -148,7 +148,7 @@ The service must keep working fully offline without them.
   - Endpoints `GET /api/v1/health` (checks DB + LiteLLM) and `/docs`.
   - Multi-stage `Dockerfile`: the builder stage installs Poetry and runs `poetry install --only main --no-root` into `/app/.venv`. The final `python:3.12-slim` stage copies the venv and runs as a non-root user with `CMD uvicorn rag.service.main:app --host 0.0.0.0 --port 8000 --workers 1`.
   - Add the `api` service to `infra/compose.yml`, with `depends_on` healthchecks and a memory limit.
-- **Check:** `_tools/check_api_up.sh` runs `docker compose up -d --build api`, waits for health 200, and confirms `/openapi.json` loads.
+- **Check:** `_tools/check_api_up.py` runs `docker compose up -d --build api`, waits for health 200, and confirms `/openapi.json` loads (as built: also Swagger, non-root, memory limit, 127.0.0.1 port, and a LiteLLM-down drill). Dependencies arrive with the stage that uses them (as built).
 
 ### 02_model-gateway: model aliases, retry and fallback
 - **Reads:** section 3 above, `_shared/models.md`.

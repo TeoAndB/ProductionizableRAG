@@ -103,7 +103,13 @@ class IngestionRun(Base):
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True, pool_size=2, max_overflow=2)
+    return create_engine(
+        get_settings().database_url,
+        pool_pre_ping=True,
+        pool_size=2,
+        max_overflow=2,
+        connect_args={"connect_timeout": 5},  # fail fast when Postgres is down (health checks)
+    )
 
 
 def get_sessionmaker() -> sessionmaker:

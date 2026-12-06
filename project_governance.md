@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-06 | Approve core-ai-service stage 01. | Section 13, stage 01 `check.md` |
+| 2026-12-06 | Start the next stage (core-ai-service 01). After each stage's sign-off, update this file; do this for every stage. | D26, section 7 operating loop, section 13, `AGENTS.md` routing |
 | 2026-12-06 | Sign-offs: stage 03 labels fine, stage 04 spot-check fine, stage 06 golden set fine. Record the golden questions in this file. | Stage 03/04/06 `check.md` signed; sections 10, 11, 12 |
 | 2026-12-06 | Accept D19 (licence-clean chat models). | D19, `_shared/models.md`, core plan section 3, `.env(.example)` |
 | 2026-12-06 | Fix Docker updates (repository disabled since the Ubuntu 20.04 → 24.04 upgrade); install the latest version (29.10). | D25, `_shared/stack.md` |
@@ -151,6 +153,7 @@ each stage check works as a mini quality gate.
 | D23 | **Accepted by the tech lead, 2026-12-06.** An early preview: when core stage 05 passes, `tailscale serve` publishes Swagger (`/docs`, `/api/v1/ask`) over HTTPS to up to 5 invited testers (deployment stage `01_tailnet-preview`). No login yet, so testers can set `X-User-Groups`; allowed only while all data is public or synthetic. Deployment becomes its own pipeline (`01_tailnet-preview`, `02_ui-auth`, `03_deploy`); core keeps stages 01-08. Core stage 05 reads groups through one dependency, `get_caller_groups()`, so `02_ui-auth` swaps in JWT checks in one place. | The tech lead wants to see and show it soon; it costs one command and no new container. Header trust is harmless with public and synthetic data only. | Waiting for the UI after core stage 08 (late feedback); a public URL (exposes the unauthenticated API) |
 | D24 | **GPU host profile active** (replaces D12). After the reboot `nvidia-smi` works; the NVIDIA Container Toolkit 1.20.2 was installed from NVIDIA's apt repository (not in Ubuntu's own), `nvidia-ctk runtime configure --runtime=docker` added the `nvidia` runtime to `/etc/docker/daemon.json` (which did not exist before), and Docker was restarted. The stack runs with `-f infra/compose.gpu.yml`. Measured: Ollama on CUDA (3.7 GiB VRAM), both models 100% GPU, `qwen2.5:1.5b-instruct` ~99 tokens/s warm, first load ~90 s; stage 01 check still passes. Models pulled unchanged until D19. | The GPU makes answers fast enough for the preview (D23) and for the core plan's p95 target; the reason for D12 (driver mismatch, no toolkit) is gone. | Staying on CPU (slow answers) |
 | D25 | **Docker from the `noble` repository, latest line** (tech lead's choice, 2026-12-06). `/etc/apt/sources.list.d/docker.list` now points at Ubuntu 24.04 (`noble`) instead of 20.04 (`focal`), reusing the existing Docker signing key. Upgraded Engine 28.1.1 → 29.10.1, containerd 1.7 → 2.4, Compose 2.35 → 5.8, buildx 0.23 → 0.39. Verified after the upgrade: containers restarted by themselves, overlay2 storage and both volumes kept (6 docs / 20 chunks), `nvidia` runtime kept, our compose files parse, stage 01 check passes, the chat model still runs 100% on the GPU. | Only the newest Docker line gets security fixes; the 20.04 packages would never update again. | 28.5.2 (smaller step, but no further fixes); staying on 28.1.1. Rollback path if needed: `apt install docker-ce=5:28.5.2-1~ubuntu.24.04~noble` (and matching packages). |
+| D26 | **Every stage ends with the tech lead's sign-off** (instruction of 2026-12-06). The agent builds the stage and runs its check, shows the result, and waits. Only after the sign-off does it record the stage in this file (section 13: verdict, commit, numbers, decisions; plus the instruction log and changelog) and commit `stage(<pipeline>/NN): ...`. A script `pass` alone no longer completes a stage. | Keeps a person in the loop at every increment and makes this file a complete record of approved work. | Agent self-commits on a script pass (the autonomous-run mode, D13), which stays only for runs while the tech lead is away |
 
 ---
 
@@ -176,7 +179,8 @@ stage, and a check at the end of each stage. Each ICM element maps onto a govern
 2. The agent reads `AGENTS.md` → pipeline `CONTEXT.md` → the stage contract, and loads only the listed inputs.
 3. Use plan mode for the stage. Approve the plan, then the agent implements.
 4. The agent runs the stage check command and writes `output/report.md` and `check.md`.
-5. The tech lead reviews, then commits. If the check fails, the run stops there: fix the stage, don't move on.
+5. The tech lead reviews and **signs off** (D26); only then does the agent record the stage in section 13 and commit.
+   If the check fails, the run stops there: fix the stage, don't move on.
    During an autonomous run (reviewer away) the agent commits each passed stage itself, and person checks are
    marked `provisional: awaiting human review` until signed (D13).
 6. Add any new instruction to section 1 of this file.
@@ -347,8 +351,25 @@ answerable questions (0.86); misses skat-06 and skat-07 (exact-word questions, w
 
 ---
 
-## 13. Changelog
+## 13. Implementation record: core-ai-service (one row per signed stage)
 
+Branch `core-ai-service` (from `main` after the ingestion merge). Each row is added after the tech lead's sign-off
+(D26). Details per stage: `knowledge-assistant/pipelines/core-ai-service/stages/NN_*/output/report.md`.
+
+| Stage | Verdict | Signed | Commit | What it delivered |
+|---|---|---|---|---|
+| 01_scaffold | pass, 12/12 checks, attempt 1 | Teodora Andreea, 2026-12-06 | `stage(core-ai-service/01)` | FastAPI service `rag.service` with `/api/v1/health/live` (liveness) and `/api/v1/health` (database + pgvector, LiteLLM; 503 with a readable reason when one is down); Swagger at `127.0.0.1:8000/docs`. Multi-stage Docker image, 211 MiB, non-root (uid 10001), 1 worker; compose service `api`, 512 MB limit (idles at 80 MiB), port on 127.0.0.1 only, gets only the 7 variables it needs. Health 200 in 123 ms; with LiteLLM stopped, 503 in 24 ms. Check: `_tools/check_api_up.py`. |
+
+Stage-level decisions, stage 01: dependencies arrive with the stage that uses them (not the plan's full list up
+front); two health endpoints (a LiteLLM restart must not mark the API container unhealthy; maps to liveness and
+readiness probes on Azure Container Apps); service settings extended in the shared `rag.common.settings`; the
+shared database engine gets a 5 s connect timeout.
+
+---
+
+## 14. Changelog
+
+- 2026-12-06: Core-ai-service stage 01 (scaffold) built, checked and signed off; section 13 added (core-ai-service record), D26 (sign-off before record and commit), operating loop step 5 updated; the changelog moved to section 14.
 - 2026-12-06: Tech lead signed ingestion stages 03 (labels) and 06 (golden set) and the stage 04 spot-check; ingestion is complete. Added section 12 (the 20 golden questions, generated from `eval/golden_set.yaml`); the changelog moved to section 13.
 - 2026-12-06: D19 accepted. Pulled `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:1.7b` (with `nomic-embed-text` and `qwen2.5:1.5b-instruct` already present); benchmarked on the GPU; `compose.gpu.yml` gained flash attention, an 8-bit KV cache and 2 loaded models; core plan section 3, `models.md`, `.env.example` and `deployment_options.md` updated.
 - 2026-12-06: Docker apt repository re-pointed to `noble`; Docker upgraded to 29.10.1 / Compose 5.8.1 (D25); stack, data and GPU verified after the upgrade.

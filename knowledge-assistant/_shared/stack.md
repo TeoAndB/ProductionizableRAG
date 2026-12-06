@@ -14,6 +14,7 @@ One home for what the project runs on. Decisions behind it: D1-D11 in `../../pro
 | parsing | `pypdf` (BSD, D10), `python-docx` |
 | model calls | `openai` SDK pointed at the LiteLLM proxy (OpenAI-compatible), `tenacity` for retry |
 | CLI | `typer` |
+| API | `fastapi`, `uvicorn[standard]`, `httpx` (core-ai-service stage 01) |
 | config files | `pyyaml` |
 | dev | `pytest`, `ruff`, `mypy` |
 
@@ -29,6 +30,7 @@ CLI entry point: `ingest = "rag.ingestion.cli:app"`.
 | `ollama` | `ollama/ollama:latest` | 11434 | 3 GB (CPU profile) | `ollama_models` |
 | `ollama-init` | `ollama/ollama:latest` (one-shot pull, exits) | - | 256 MB | `ollama_models` |
 | `litellm` | `ghcr.io/berriai/litellm:main-stable` | 4000 | 1.5 GB (idles at ~965 MB) | - |
+| `api` | `knowledge-assistant-api:local`, built from `Dockerfile` (core-ai-service stage 01; 211 MiB) | 8000 | 512 MB (idles at ~80 MB) | - |
 
 The exact image digests used in a run are recorded in `pipelines/ingestion/stages/01_infra/output/report.md`.
 GPU reservation lives in a separate override, `infra/compose.gpu.yml`, used only when the NVIDIA

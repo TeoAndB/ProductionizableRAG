@@ -3,21 +3,22 @@
 ICM workspace for the Case C internal RAG assistant: local documents go in, a PostgreSQL + pgvector
 knowledge base (and later a Core AI Service answering cited questions) comes out. Local only, no Azure, no API keys.
 
-Form: Umbrella (one entry, one shared factory, pipelines under `pipelines/`). Only the ingestion
-pipeline exists so far; core-ai-service is added after ingestion passes stage 06.
+Form: Umbrella (one entry, one shared factory, pipelines under `pipelines/`). Ingestion is complete;
+core-ai-service is in progress; deployment is planned.
 
 ## Where things live
 
 | Folder / file | What it holds |
 |---|---|
 | [CONTEXT.md](CONTEXT.md) | the pipelines, their order, the shared factory |
-| [pipelines/ingestion/](pipelines/ingestion/CONTEXT.md) | run this first: infra, schema, inventory, chunks, load, golden set |
+| [pipelines/ingestion/](pipelines/ingestion/CONTEXT.md) | run this first: infra, schema, inventory, chunks, load, golden set (complete) |
+| [pipelines/core-ai-service/](pipelines/core-ai-service/CONTEXT.md) | the `/ask` service: scaffold, models, retrieval, graph, API, tracing, CI, evals |
 | `_shared/` | factory: stack, schema, models, access model, chunking, standards, Azure mapping |
 | `_templates/` | blank starters (stage report) |
 | `_tools/` | `links.py` and the stage check scripts |
 | `data/raw/` | verbatim source docs, never edited; `data/manifest.yaml` labels them |
 | `infra/` | Docker Compose, LiteLLM config, DB init SQL |
-| `src/rag/` | Python package (Poetry): `common/` shared, `ingestion/` CLI |
+| `src/rag/` | Python package (Poetry): `common/` shared, `ingestion/` CLI, `service/` FastAPI app |
 | `eval/` | golden question set |
 | [../project_governance.md](../project_governance.md) | governance: instruction log, decisions, risks (lives at the repo root) |
 
@@ -25,8 +26,9 @@ pipeline exists so far; core-ai-service is added after ingestion passes stage 06
 
 | If | Go to | Then stop at |
 |---|---|---|
-| starting the project | [ingestion 01_infra](pipelines/ingestion/stages/01_infra/CONTEXT.md) | the stage's check |
-| a stage's `check.md` says `pass` or `provisional` | next numbered stage | the stage's check |
+| continuing the build | [core-ai-service](pipelines/core-ai-service/CONTEXT.md): first stage without a signed pass | the stage's check |
+| a stage's script check passes | show the result to the tech lead and **wait for sign-off** | the sign-off |
+| the tech lead signs a stage off | record it in [../project_governance.md](../project_governance.md), commit, then next stage | the commit |
 | a `check.md` says `fail` or `BLOCKED.md` exists | that stage; fix, re-run the check | the stage's check |
 | asked for status | `pipelines/*/stages/*/output/check.md` | report what exists |
 | a new instruction from the tech lead | [../project_governance.md](../project_governance.md) section 1 | the log entry |

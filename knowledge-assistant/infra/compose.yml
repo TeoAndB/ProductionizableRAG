@@ -90,6 +90,40 @@ services:
           memory: 1536M   # idles at ~965 MB; 1G was OOM-killed on the first embed call (stage 01 run)
     restart: unless-stopped
 
+  api:
+    # Core AI Service (core-ai-service stage 01). Image built from ../Dockerfile.
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: knowledge-assistant-api:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+    environment:
+      # Only what the service needs, by name (not the whole .env). Hosts are the compose service names.
+      APP_ENV: ${APP_ENV:-dev}
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set in .env}
+      LITELLM_BASE_URL: http://litellm:4000
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 512M   # stage 01 idles well below this; revisit when LangGraph arrives (stage 04)
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   ollama_models:

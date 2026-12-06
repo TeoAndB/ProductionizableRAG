@@ -1,0 +1,27 @@
+# Core AI Service pipeline - from loaded vectors to a cited, access-filtered `/ask` API
+
+The flow in one line: **scaffold the service -> route models with retry and fallback -> search with the access
+filter -> answer with a checked graph -> expose `/ask` in Swagger -> trace it -> test it in CI -> prove it on the
+golden set.**
+
+Starts after ingestion is complete (all six checks pass, signed 2026-12-06). Plan of record:
+`../plans/core_ai_service_icm_plan.md` (repo root). Runtime orchestration is LangGraph inside the service; ICM
+orchestrates the build.
+
+| Stage | Job | Check |
+|---|---|---|
+| [01_scaffold](stages/01_scaffold/CONTEXT.md) | FastAPI app, settings, health endpoints, Dockerfile, compose `api` | script `_tools/check_api_up.py` |
+| 02_model-gateway | LiteLLM chat aliases (D19), retries, fallbacks, app LLM client | script (fallback drill) |
+| 03_retrieval | hybrid search + access filter | script |
+| 04_agent-graph | LangGraph nodes, prompts, structured outputs | tests + **person** reviews prompts |
+| 05_api-swagger | `/ask`, schemas, Swagger examples; then deployment `01_tailnet-preview` (D23) | script |
+| 06_tracing | Langfuse spans and latencies | script |
+| 07_tests-ci | pytest suite, ruff, GitHub Actions, pre-commit | script |
+| 08_evals | Langfuse experiment on the golden set | script + **person** signs thresholds |
+
+A stage's contract (`stages/NN_*/CONTEXT.md`) is written when the stage starts, from the plan's stage section. Paths
+are relative to the workspace root (`knowledge-assistant/`), where every command runs.
+
+**Done and signed:** a stage is complete when `output/check.md` starts with `pass` **and** the tech lead has signed it
+off. After sign-off the agent records the stage in `../project_governance.md` and commits
+`stage(core-ai-service/NN): <summary>` (instruction of 2026-12-06).
