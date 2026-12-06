@@ -16,7 +16,7 @@ Do NOT load: the core-ai-service plan beyond its LiteLLM section, the course rep
    - `postgres`: `pgvector/pgvector:pg16`, volume `postgres_data`, healthcheck `pg_isready`,
      mounts `infra/db/init/` into `/docker-entrypoint-initdb.d` (stage 02 fills it).
    - `ollama`: `ollama/ollama`, volume `ollama_models`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`.
-   - `ollama-init`: one-shot, pulls `OLLAMA_MODELS` from `.env`, then exits.
+   - `ollama-init`: one-shot, pulls `OLLAMA_PULL_MODELS` from `.env`, then exits.
    - `litellm`: `ghcr.io/berriai/litellm:main-stable`, mounts `infra/litellm/config.yaml`, port 4000.
    - Memory limits from `stack.md`. GPU reservation only in `infra/compose.gpu.yml`.
 4. Write `infra/litellm/config.yaml` with the `embed` alias only (chat aliases: core-service stage 02).

@@ -1,0 +1,44 @@
+"""Settings from .env (pydantic-settings). One home for connection details; no secrets in code."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=WORKSPACE_ROOT / ".env", extra="ignore")
+
+    postgres_user: str = "rag"
+    postgres_password: str
+    postgres_db: str = "rag"
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+
+    litellm_master_key: str
+    litellm_base_url: str = "http://localhost:4000"
+
+    embed_alias: str = "embed"
+    embed_dim: int = 768
+    embed_batch_size: int = 32
+
+    @property
+    def database_url(self) -> str:
+        return (
+            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+    @property
+    def psycopg_dsn(self) -> str:
+        return (
+            f"host={self.postgres_host} port={self.postgres_port} dbname={self.postgres_db} "
+            f"user={self.postgres_user} password={self.postgres_password}"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

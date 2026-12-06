@@ -1,0 +1,17 @@
+# LiteLLM proxy: the only model endpoint (D4). Aliases and their reasons: _shared/models.md.
+# Ingestion stage 01 defines the `embed` alias only; chat aliases, retries and fallbacks are added by
+# core-ai-service stage 02.
+model_list:
+  - model_name: embed
+    litellm_params:
+      model: ollama/nomic-embed-text
+      api_base: http://ollama:11434
+    model_info:
+      mode: embedding   # makes /health probe with an embedding call, not a chat call
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 120   # CPU embedding of a 32-chunk batch can be slow

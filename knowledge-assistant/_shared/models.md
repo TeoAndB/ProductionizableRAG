@@ -26,9 +26,9 @@ Code never names an Ollama model: it calls the LiteLLM proxy (`http://localhost:
 
 ## Host profile (which models are pulled)
 
-`ollama-init` pulls the space-separated list in `OLLAMA_MODELS` (`.env`).
+`ollama-init` pulls the space-separated list in `OLLAMA_PULL_MODELS` (`.env`). (Not `OLLAMA_MODELS`: the Ollama server reads that name as its models directory.)
 
-| Profile | When | `OLLAMA_MODELS` | Compose files |
+| Profile | When | `OLLAMA_PULL_MODELS` | Compose files |
 |---|---|---|---|
 | GPU | `nvidia-smi` works **and** `docker run --gpus all` works | `nomic-embed-text qwen2.5:3b-instruct llama3.2:3b qwen2.5:1.5b-instruct` | `compose.yml` + `compose.gpu.yml` |
 | CPU | otherwise | `nomic-embed-text qwen2.5:1.5b-instruct` | `compose.yml` only |
@@ -37,4 +37,4 @@ Code never names an Ollama model: it calls the LiteLLM proxy (`http://localhost:
 (usually cleared by a reboot after a driver update) and the NVIDIA Container Toolkit is not installed
 (`nvidia-ctk` absent, Docker has only the `runc` runtime). Decision D12 in the governance file.
 To switch to GPU: reboot, install the toolkit, check `docker run --rm --gpus all ubuntu nvidia-smi`,
-set the GPU `OLLAMA_MODELS`, and add `-f infra/compose.gpu.yml`.
+set the GPU `OLLAMA_PULL_MODELS`, and add `-f infra/compose.gpu.yml`.

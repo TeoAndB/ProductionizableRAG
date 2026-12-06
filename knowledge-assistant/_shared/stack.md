@@ -28,7 +28,7 @@ CLI entry point: `ingest = "rag.ingestion.cli:app"`.
 | `postgres` | `pgvector/pgvector:pg16` | 5432 | 512 MB | `postgres_data` |
 | `ollama` | `ollama/ollama:latest` | 11434 | 3 GB (CPU profile) | `ollama_models` |
 | `ollama-init` | `ollama/ollama:latest` (one-shot pull, exits) | - | 256 MB | `ollama_models` |
-| `litellm` | `ghcr.io/berriai/litellm:main-stable` | 4000 | 1 GB | - |
+| `litellm` | `ghcr.io/berriai/litellm:main-stable` | 4000 | 1.5 GB (idles at ~965 MB) | - |
 
 The exact image digests used in a run are recorded in `pipelines/ingestion/stages/01_infra/output/report.md`.
 GPU reservation lives in a separate override, `infra/compose.gpu.yml`, used only when the NVIDIA
