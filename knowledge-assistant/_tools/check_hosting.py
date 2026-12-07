@@ -1,0 +1,319 @@
+"""Deployment checks: the hosted assistant is locked down (D29). One script, split by stage.
+
+Run from knowledge-assistant/ with the stack up:
+  .venv/bin/python _tools/check_hosting.py --stage login       stage 01: login, sessions, groups, headers
+Never prints a password or a secret.
+
+--stage login
+  1. ruff, the login and hosted-mode tests
+  2. rebuild and restart the `api` container in hosted mode (compose.yml [+ gpu] + compose.hosted.yml)
+  3. over HTTP on 127.0.0.1:8000:
+     - without a session: pages redirect to /login, every API route 401, Swagger and OpenAPI 404
+     - security headers (CSP, frame, nosniff, referrer, no-store)
+     - a session for each of the 5 accounts (signed with SESSION_SECRET, as a login would): /me groups and
+       /topics counts match governance section 11; the X-User-Groups header is ignored
+     - /ask: `employee` gets a labelled general answer without the trading figure, `trading` gets the document
+     - wrong password -> 401; 5 failures lock a probe username -> 429; tampered cookie -> 401;
+       cross-site POST -> 403
+Writes the stage's output/check.md. The first line is `fail: <why>` when a script check fails, otherwise
+`pass`, or `provisional: awaiting human review` when the stage also has a person check.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import secrets
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "_tools"))
+
+import hosting  # noqa: E402
+
+from rag.service.graph import GENERAL_LABEL  # noqa: E402
+from rag.service.login import COOKIE, SessionSigner, load_accounts  # noqa: E402
+
+STAGES = {"login": "01_login"}
+BASE = "http://127.0.0.1:8000"
+CONTAINER = "knowledge-assistant-api-1"
+TOPICS = {"employee": 2, "trading": 4, "investment": 3, "compliance": 6, "admin": 6}  # governance section 11
+VAR_Q = "What is the daily VaR limit for the Nordic power desk?"
+
+rows: list[tuple[str, str, str]] = []  # (name, "ok" | "fail" | "pending", detail)
+
+
+def record(name: str, ok: bool | None, detail: str = "") -> None:
+    state = "pending" if ok is None else ("ok" if ok else "fail")
+    rows.append((name, state, detail))
+    print(f"[{state:>7}] {name}: {detail}")
+
+
+def run(cmd: list[str], timeout: int = 900, stdin: str | None = None) -> tuple[bool, str]:
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, input=stdin)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"{cmd[0]}: {e}"
+    return p.returncode == 0, (p.stdout + p.stderr).strip()
+
+
+def last(text: str) -> str:
+    lines = text.splitlines()
+    return lines[-1][:120] if lines else ""
+
+
+def _short(result: tuple[bool, str]) -> tuple[bool, str]:
+    return result[0], last(result[1]) or "clean"
+
+
+def compose_cmd() -> list[str]:
+    cmd = ["docker", "compose", "-f", "infra/compose.yml"]
+    if "nvidia" in run(["docker", "info", "--format", "{{json .Runtimes}}"])[1]:
+        cmd += ["-f", "infra/compose.gpu.yml"]
+    return [*cmd, "-f", "infra/compose.hosted.yml", "--env-file", ".env"]
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def http(
+    method: str, path: str, body: dict | None = None, headers: dict[str, str] | None = None
+) -> tuple[int, dict[str, str], Any]:
+    h = {"Content-Type": "application/json", **(headers or {})}
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + path, data, h, method=method)
+    try:
+        with OPENER.open(req, timeout=240) as r:
+            status, hdrs, raw = r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        status, hdrs, raw = e.code, dict(e.headers), e.read()
+    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+        return 0, {}, str(e)
+    try:
+        parsed: Any = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        parsed = raw.decode(errors="replace")
+    return status, hdrs, parsed
+
+
+def wait_live(seconds: int = 180) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        if http("GET", "/api/v1/health/live")[0] == 200:
+            return True
+        time.sleep(2)
+    return False
+
+
+# ---------------------------------------------------------------- stage 01: login
+
+
+def check_login_code() -> None:
+    record("ruff check", *_short(run([".venv/bin/ruff", "check", "src", "tests", "_tools"])))
+    tests = ["tests/unit/test_login.py", "tests/api/test_hosted.py", "tests/api/test_ask.py"]
+    record(
+        "login and hosted-mode tests",
+        *_short(run([".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests])),
+    )
+
+
+def restart_hosted() -> None:
+    compose = compose_cmd()
+    ok, out = run([*compose, "build", "-q", "api"])
+    record("api image rebuilt", ok, last(out) or "built")
+    ok, out = run([*compose, "up", "-d", "api"])
+    record("api restarted in hosted mode and live", ok and wait_live(), last(out) or "live")
+
+
+def check_unauthenticated() -> None:
+    s, h, _ = http("GET", "/")
+    record(
+        "no session: / redirects to /login",
+        s == 303 and h.get("location") == "/login",
+        f"{s} {h.get('location')}",
+    )
+    codes = {
+        p: http(m, p, b)[0]
+        for m, p, b in [
+            ("GET", "/api/v1/me", None),
+            ("GET", "/api/v1/topics", None),
+            ("GET", "/api/v1/health", None),
+            ("POST", "/api/v1/ask", {"question": VAR_Q}),
+        ]
+    }
+    record("no session: every API route 401", set(codes.values()) == {401}, json.dumps(codes))
+    hidden = {p: http("GET", p)[0] for p in ("/docs", "/redoc", "/openapi.json")}
+    record("Swagger and OpenAPI hidden (404)", set(hidden.values()) == {404}, json.dumps(hidden))
+    s, h, _ = http("GET", "/login")
+    want = {"x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer"}
+    lower = {k.lower(): v for k, v in h.items()}
+    ok = (
+        s == 200
+        and all(lower.get(k) == v for k, v in want.items())
+        and "default-src 'self'" in lower.get("content-security-policy", "")
+        and "no-store" in lower.get("cache-control", "")
+    )
+    record("security headers on the login page", ok, lower.get("content-security-policy", "missing")[:80])
+
+
+def session_cookies() -> dict[str, str]:
+    """A session cookie per account, signed exactly as POST /login signs it (no password needed or shown)."""
+    accounts = load_accounts(hosting.get("HOSTED_USERS") or "{}")
+    signer = SessionSigner(hosting.get("SESSION_SECRET") or "", 3600)
+    return {name: f"{COOKIE}={signer.issue(acc)}" for name, acc in accounts.items()}
+
+
+def check_accounts(cookies: dict[str, str]) -> None:
+    record("5 accounts configured", sorted(cookies) == sorted(hosting.ACCOUNTS), ", ".join(sorted(cookies)))
+    seen_groups, seen_topics = {}, {}
+    for name, cookie in cookies.items():
+        # The header asks for every group: it must change nothing in hosted mode.
+        hdrs = {"Cookie": cookie, "X-User-Groups": "compliance,trading-desk,investment-committee"}
+        me = http("GET", "/api/v1/me", headers=hdrs)[2]
+        seen_groups[name] = sorted(me.get("groups", [])) if isinstance(me, dict) else []
+        topics = http("GET", "/api/v1/topics", headers=hdrs)[2]
+        seen_topics[name] = len(topics.get("documents", [])) if isinstance(topics, dict) else -1
+    want_groups = {n: sorted(g) for n, g in hosting.ACCOUNTS.items()}
+    record(
+        "/me groups per account (header ignored)", seen_groups == want_groups, json.dumps(seen_groups)[:200]
+    )
+    record("/topics per account = section 11 (2/4/3/6/6)", seen_topics == TOPICS, json.dumps(seen_topics))
+
+
+def check_ask(cookies: dict[str, str]) -> None:
+    http(
+        "POST",
+        "/api/v1/ask",
+        {"question": "Warm-up: what is the average cost method?"},
+        {"Cookie": cookies["employee"]},
+    )
+    s, _, b = http("POST", "/api/v1/ask", {"question": VAR_Q}, {"Cookie": cookies["trading"]})
+    b = b if isinstance(b, dict) else {}
+    cited = any(c["source_path"].endswith("trading-desk-limits.md") for c in b.get("citations", []))
+    record(
+        "trading asks the VaR question -> documents, cited",
+        s == 200 and b.get("answer_source") == "documents" and cited,
+        f"{s}, {b.get('answer_source')}: {str(b.get('answer', ''))[:80]}",
+    )
+    s, _, b = http(
+        "POST",
+        "/api/v1/ask",
+        {"question": VAR_Q},
+        {"Cookie": cookies["employee"], "X-User-Groups": "trading-desk"},
+    )
+    b = b if isinstance(b, dict) else {}
+    ok = (
+        s == 200
+        and b.get("answer_source") == "general_knowledge"
+        and str(b.get("answer", "")).startswith(GENERAL_LABEL)
+        and not b.get("citations")
+        and "2.4 million" not in str(b.get("answer", ""))
+    )
+    record(
+        "employee (+ forged header) -> labelled general answer, no figure",
+        ok,
+        f"{s}, {b.get('answer_source')}",
+    )
+
+
+def check_login_defences(cookies: dict[str, str]) -> None:
+    s = http("POST", "/login", {"username": "employee", "password": "not-the-password"})[0]
+    record("wrong password -> 401", s == 401, str(s))
+    probe = f"probe-{secrets.token_hex(3)}"  # a name no account has, so no real login is locked
+    codes = [http("POST", "/login", {"username": probe, "password": "x" * 8})[0] for _ in range(6)]
+    record("5 failures lock the username (6th -> 429)", codes == [401] * 5 + [429], str(codes))
+    name, value = cookies["admin"].split("=", 1)
+    tampered = f"{name}={value[:-2]}{'AA' if not value.endswith('AA') else 'BB'}"
+    s = http("GET", "/api/v1/me", headers={"Cookie": tampered})[0]
+    record("tampered cookie -> 401", s == 401, str(s))
+    s = http(
+        "POST",
+        "/api/v1/ask",
+        {"question": VAR_Q},
+        {"Cookie": cookies["admin"], "Origin": "https://evil.example"},
+    )[0]
+    record("cross-site POST with a valid cookie -> 403", s == 403, str(s))
+
+
+def stage_login(person: bool) -> list[str]:
+    check_login_code()
+    restart_hosted()
+    check_unauthenticated()
+    cookies = session_cookies()
+    check_accounts(cookies)
+    if set(cookies) >= {"employee", "trading", "admin"}:
+        check_login_defences(cookies)
+        check_ask(cookies)
+    return [
+        "- open http://127.0.0.1:8000 in the laptop browser, sign in as `employee` (password in",
+        "  `~/knowledge-assistant-logins.txt`), ask the VaR question (labelled general answer), sign out,",
+        "  sign in as `trading`, ask again (answer from trading-desk-limits.md); review the page",
+    ]
+
+
+# ---------------------------------------------------------------- main
+
+RUNNERS: dict[str, Callable[[bool], list[str]]] = {"login": stage_login}
+PERSON = {"login"}  # stages with a person check: their verdict is provisional until signed
+
+
+def write_check(stage: str, ran: list[str], person_steps: list[str]) -> str:
+    failed = [n for n, state, _ in rows if state == "fail"]
+    pending = [n for n, state, _ in rows if state == "pending"]
+    has_person = bool(PERSON & set(ran)) or bool(pending)
+    if failed:
+        verdict = f"fail: {', '.join(failed)}"
+    else:
+        verdict = "provisional: awaiting human review" if has_person else "pass"
+    args = "" if ran == list(RUNNERS) else f" --stage {stage}"
+    out = [
+        verdict,
+        "",
+        f"# {STAGES[stage]} - check ({datetime.now(UTC):%Y-%m-%d %H:%M} UTC)",
+        "",
+        f"Command: `.venv/bin/python _tools/check_hosting.py{args}` (stages: {', '.join(ran)}).",
+        "",
+        "| Check | Result | Detail |",
+        "|---|---|---|",
+        *[f"| {n} | {state} | {d.replace('|', '/')} |" for n, state, d in rows],
+    ]
+    if has_person:
+        out += ["", "Still for a person (the tech lead):", *[f"- {n}" for n in pending], *person_steps]
+        out += ["", "When these are done and the tech lead signs off, the first line becomes `pass`."]
+    path = ROOT / f"pipelines/deployment/stages/{STAGES[stage]}/output/check.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(out) + "\n")
+    print(f"\n{verdict}\nwrote {path.relative_to(ROOT)}")
+    return verdict
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--stage", choices=list(RUNNERS), help="run one stage's checks (default: all)")
+    args = parser.parse_args()
+    ran = [args.stage] if args.stage else list(RUNNERS)
+    person_steps: list[str] = []
+    for stage in ran:
+        person_steps += RUNNERS[stage](stage in PERSON)
+    verdict = write_check(ran[-1], ran, person_steps)
+    return 1 if verdict.startswith("fail") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

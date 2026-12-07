@@ -1,0 +1,42 @@
+:root { --ink: #1d2433; --muted: #5b6474; --line: #d9dee7; --bg: #f6f7f9; --accent: #2f5fd0;
+        --docs: #e9f6ee; --docs-line: #2e8b57; --general: #fff6e0; --general-line: #c58a00;
+        --refused: #fdeceb; --refused-line: #c0392b; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+       background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px;
+         background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+h1 { font-size: 1.05rem; margin: 0; }
+.who { font-size: .85rem; color: var(--muted); text-align: right; }
+button { font: inherit; border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: #fff; }
+button:disabled { opacity: .5; }
+button.link { background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+#topics-box { margin: 10px 14px 0; font-size: .9rem; color: var(--muted); }
+#topics { margin: 6px 0 0; padding-left: 20px; }
+main#messages { flex: 1; padding: 12px 14px 90px; display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 100%; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line);
+       white-space: pre-wrap; overflow-wrap: anywhere; }
+.question { align-self: flex-end; background: var(--accent); color: #fff; border: 0; max-width: 85%; }
+.answer .source { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+.answer .text { margin: 0; }
+.answer.documents { background: var(--docs); border-left: 4px solid var(--docs-line); }
+.answer.documents .source { color: var(--docs-line); }
+.answer.general_knowledge { background: var(--general); border-left: 4px solid var(--general-line); }
+.answer.general_knowledge .source { color: var(--general-line); }
+.answer.refused { background: var(--refused); border-left: 4px solid var(--refused-line); }
+.answer.refused .source { color: var(--refused-line); }
+.citations { margin: 8px 0 0; padding-left: 22px; font-size: .85rem; white-space: normal; }
+.citations li { margin-bottom: 6px; }
+.snippet { color: var(--muted); }
+.meta { margin-top: 6px; font-size: .75rem; color: var(--muted); }
+.waiting { color: var(--muted); font-style: italic; }
+.error { color: var(--refused-line); }
+form#ask-form { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px 14px;
+                background: #fff; border-top: 1px solid var(--line); }
+textarea { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; resize: none; }
+body.login { align-items: center; justify-content: center; padding: 16px; }
+.card { width: 100%; max-width: 360px; background: #fff; padding: 24px; border-radius: 12px; border: 1px solid var(--line); }
+.card h1 { margin-bottom: 16px; }
+.card label { display: block; margin: 12px 0 4px; font-size: .9rem; }
+.card input { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.card button { width: 100%; margin-top: 18px; }
