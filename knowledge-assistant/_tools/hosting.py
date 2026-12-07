@@ -1,7 +1,8 @@
 """Secrets and logins for hosted mode (deployment stages 01-03, D29). Called by ./host.sh and the checks.
 
 Run from knowledge-assistant/ with .venv/bin/python:
-  _tools/hosting.py ensure-secrets       SESSION_SECRET in .env, if missing (stage 01)
+  _tools/hosting.py ensure-secrets       SESSION_SECRET (stage 01) and RAG_READER_PASSWORD (stage 02) in .env
+  _tools/hosting.py apply-reader         create or update the read-only database account (stage 02)
   _tools/hosting.py users [--reset NAME] [--to-file PATH]
       no option: all five accounts get new passwords; --reset: one account. Passwords are printed once
       (or written to PATH, mode 600) and never stored; .env keeps only scrypt hashes.
@@ -14,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from rag.service.login import hash_password  # noqa: E402
 
 ENV = ROOT / ".env"
+READER_SQL = ROOT / "infra/db/hosted_reader.sql"
 ACCOUNTS = {  # tech lead's instruction of 2026-12-06: one login per group, plus admin with all four
     "employee": ["all-employees"],
     "trading": ["all-employees", "trading-desk"],
@@ -68,7 +71,38 @@ def ensure_secrets() -> None:
     if not get("SESSION_SECRET"):
         put("SESSION_SECRET", secrets.token_urlsafe(48))
         print("created SESSION_SECRET in .env")
+    if not get("RAG_READER_PASSWORD"):
+        put("RAG_READER_PASSWORD", secrets.token_hex(24))
+        print("created RAG_READER_PASSWORD in .env")
     os.chmod(ENV, 0o600)
+
+
+def compose_cmd(env_file: Path = ENV) -> list[str]:
+    """`docker compose` with the dev file, the GPU file when NVIDIA is there, and the hosted overlay."""
+    cmd = ["docker", "compose", "-f", str(ROOT / "infra/compose.yml")]
+    runtimes = subprocess.run(
+        ["docker", "info", "--format", "{{json .Runtimes}}"], capture_output=True, text=True, check=False
+    ).stdout
+    if "nvidia" in runtimes:
+        cmd += ["-f", str(ROOT / "infra/compose.gpu.yml")]
+    return [*cmd, "-f", str(ROOT / "infra/compose.hosted.yml"), "--env-file", str(env_file)]
+
+
+def apply_reader() -> int:
+    """Run hosted_reader.sql as the owner inside the postgres container; the password goes in on stdin."""
+    password = get("RAG_READER_PASSWORD")
+    if not password:
+        sys.exit("RAG_READER_PASSWORD is not set: run `_tools/hosting.py ensure-secrets` first")
+    owner, db = get("POSTGRES_USER") or "postgres", get("POSTGRES_DB") or "rag"
+    script = f"\\set reader_password '{password}'\n" + READER_SQL.read_text()
+    psql = ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", owner, "-d", db, "-f", "-"]
+    cmd = [*compose_cmd(), "exec", "-T", "postgres", *psql]
+    p = subprocess.run(cmd, input=script, capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        print(p.stderr.strip(), file=sys.stderr)
+        return 1
+    print("rag_reader: SELECT on documents and chunks only")
+    return 0
 
 
 def users(reset: str | None, to_file: str | None) -> None:
@@ -117,6 +151,8 @@ def main(argv: list[str]) -> int:
             print(__doc__)
             return 2
         users(reset, to_file)
+    elif cmd == "apply-reader":
+        return apply_reader()
     elif cmd == "has-users":
         return 0 if get("HOSTED_USERS") else 1
     elif cmd == "get" and args:

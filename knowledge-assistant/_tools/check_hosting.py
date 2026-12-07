@@ -2,6 +2,7 @@
 
 Run from knowledge-assistant/ with the stack up:
   .venv/bin/python _tools/check_hosting.py --stage login       stage 01: login, sessions, groups, headers
+  .venv/bin/python _tools/check_hosting.py --stage hardening   stage 02: container and database account
 Never prints a password or a secret.
 
 --stage login
@@ -15,6 +16,13 @@ Never prints a password or a secret.
      - /ask: `employee` gets a labelled general answer without the trading figure, `trading` gets the document
      - wrong password -> 401; 5 failures lock a probe username -> 429; tampered cookie -> 401;
        cross-site POST -> 403
+--stage hardening
+  1. secrets in .env (mode 600), the `rag_reader` account applied, the `api` restarted with the overlay
+  2. the api container: non-root, read-only filesystem, no capabilities, no-new-privileges, 128 processes, no
+     mounts, not privileged; writing /app fails; a file copied to /tmp cannot run
+  3. the API's database account reads but cannot update, insert, delete, truncate, create, drop, COPY TO
+     PROGRAM or escalate; the same harmless probes as the owner are allowed (so the probe is real)
+  4. every published port bound to 127.0.0.1; every service has no-new-privileges
 Writes the stage's output/check.md. The first line is `fail: <why>` when a script check fails, otherwise
 `pass`, or `provisional: awaiting human review` when the stage also has a person check.
 """
@@ -43,7 +51,7 @@ import hosting  # noqa: E402
 from rag.service.graph import GENERAL_LABEL  # noqa: E402
 from rag.service.login import COOKIE, SessionSigner, load_accounts  # noqa: E402
 
-STAGES = {"login": "01_login"}
+STAGES = {"login": "01_login", "hardening": "02_hardening"}
 BASE = "http://127.0.0.1:8000"
 CONTAINER = "knowledge-assistant-api-1"
 TOPICS = {"employee": 2, "trading": 4, "investment": 3, "compliance": 6, "admin": 6}  # governance section 11
@@ -76,10 +84,7 @@ def _short(result: tuple[bool, str]) -> tuple[bool, str]:
 
 
 def compose_cmd() -> list[str]:
-    cmd = ["docker", "compose", "-f", "infra/compose.yml"]
-    if "nvidia" in run(["docker", "info", "--format", "{{json .Runtimes}}"])[1]:
-        cmd += ["-f", "infra/compose.gpu.yml"]
-    return [*cmd, "-f", "infra/compose.hosted.yml", "--env-file", ".env"]
+    return hosting.compose_cmd()
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -131,7 +136,14 @@ def check_login_code() -> None:
     )
 
 
+_restarted: list[bool] = []
+
+
 def restart_hosted() -> None:
+    """Rebuild and restart the api with the hosted overlay, once per run."""
+    if _restarted:
+        return
+    _restarted.append(True)
     compose = compose_cmd()
     ok, out = run([*compose, "build", "-q", "api"])
     record("api image rebuilt", ok, last(out) or "built")
@@ -265,9 +277,174 @@ def stage_login(person: bool) -> list[str]:
     ]
 
 
+# ---------------------------------------------------------------- stage 02: hardening
+
+
+def check_secrets() -> None:
+    ok, out = run([".venv/bin/python", "_tools/hosting.py", "ensure-secrets"])
+    mode = oct((ROOT / ".env").stat().st_mode & 0o777)
+    have = all(hosting.get(k) for k in ("SESSION_SECRET", "RAG_READER_PASSWORD", "HOSTED_USERS"))
+    record(".env: hosted secrets set, mode 600", ok and have and mode == "0o600", f"mode {mode}")
+    ok, out = run([".venv/bin/python", "_tools/hosting.py", "apply-reader"])
+    record("rag_reader account applied (idempotent)", ok, last(out))
+
+
+def check_container() -> None:
+    ok, raw = run(["docker", "inspect", CONTAINER])
+    if not ok:
+        record("api container hardened", False, last(raw))
+        return
+    c = json.loads(raw)[0]
+    hc, cfg = c["HostConfig"], c["Config"]
+    env = dict(e.split("=", 1) for e in cfg["Env"])
+    facts = {
+        "user": cfg.get("User") or "root",
+        "read_only": hc.get("ReadonlyRootfs"),
+        "cap_drop": hc.get("CapDrop"),
+        "cap_add": hc.get("CapAdd"),
+        "no_new_privs": "no-new-privileges:true" in (hc.get("SecurityOpt") or []),
+        "pids": hc.get("PidsLimit"),
+        "mounts": [m["Destination"] for m in c.get("Mounts", [])],
+        "privileged": hc.get("Privileged"),
+        "app_env": env.get("APP_ENV"),
+        "db_user": env.get("POSTGRES_USER"),
+    }
+    ok = (
+        facts["user"] not in ("", "root", "0")
+        and facts["read_only"] is True
+        and facts["cap_drop"] == ["ALL"]
+        and not facts["cap_add"]
+        and facts["no_new_privs"]
+        and facts["pids"] == 128
+        and facts["mounts"] == []
+        and facts["privileged"] is False
+        and facts["app_env"] == "hosted"
+        and facts["db_user"] == "rag_reader"
+    )
+    record("api container: non-root, read-only, no caps, no mounts", ok, json.dumps(facts))
+    w_app = run(["docker", "exec", CONTAINER, "sh", "-c", "touch /app/x 2>&1; echo rc=$?"])[1]
+    w_tmp = run(
+        [
+            "docker",
+            "exec",
+            CONTAINER,
+            "sh",
+            "-c",
+            "cp /bin/true /tmp/t && /tmp/t 2>&1; echo rc=$?; rm -f /tmp/t",
+        ]
+    )[1]
+    ok = w_app.endswith("rc=1") and w_tmp.endswith("rc=126")
+    record(
+        "cannot write the app files or run files from /tmp", ok, f"app: {last(w_app)} | tmp: {last(w_tmp)}"
+    )
+
+
+# Every statement runs in its own transaction, which is rolled back. Reader probes include destructive
+# statements: they must be refused; were one ever allowed, the rollback undoes it (DDL is transactional).
+DB_PROBE = r"""
+import json, sys, psycopg
+from rag.common.settings import get_settings
+s = get_settings()
+probes = json.loads(sys.argv[1])
+out = {"user": s.postgres_user}
+with psycopg.connect(s.psycopg_dsn, autocommit=False) as c:
+    out["read_chunks"] = c.execute("select count(*) from chunks").fetchone()[0]
+    out["role"] = list(c.execute(
+        "select rolsuper, rolcreaterole, rolcreatedb from pg_roles where rolname = current_user").fetchone())
+    c.rollback()
+    for name, sql in probes.items():
+        try:
+            for stmt in sql.split("; "):
+                c.execute(stmt)
+            out[name] = "ALLOWED"
+        except psycopg.Error as e:
+            out[name] = type(e).__name__
+        c.rollback()
+print(json.dumps(out))
+"""
+HARMLESS = {
+    "update": "set transaction read write; update chunks set content = content where false",
+    "delete": "set transaction read write; delete from chunks where false",
+    "create": "set transaction read write; create table public.x_probe (i int)",
+}
+DESTRUCTIVE = {
+    "update_default": "update chunks set content = content where false",
+    "insert": "set transaction read write; insert into documents default values",
+    "truncate": "set transaction read write; truncate chunks",
+    "drop": "set transaction read write; drop table chunks",
+    "copy_program": "copy (select 1) to program 'true'",
+}
+
+
+def _probe(cmd: list[str], probes: dict[str, str]) -> dict[str, Any]:
+    ok, raw = run([*cmd, json.dumps(probes)], stdin=DB_PROBE)
+    try:
+        return dict(json.loads(raw.splitlines()[-1]))
+    except (json.JSONDecodeError, IndexError):
+        return {"error": last(raw)}
+
+
+def check_database() -> None:
+    reader = _probe(["docker", "exec", "-i", CONTAINER, "python", "-"], HARMLESS | DESTRUCTIVE)
+    writes = {k: v for k, v in reader.items() if k in HARMLESS or k in DESTRUCTIVE}
+    ok = (
+        reader.get("user") == "rag_reader"
+        and reader.get("read_chunks", 0) > 0
+        and reader.get("role") == [False, False, False]
+        and len(writes) == len(HARMLESS) + len(DESTRUCTIVE)
+        and "ALLOWED" not in writes.values()
+    )
+    record("API database account reads, cannot write/create/escalate", ok, json.dumps(reader)[:240])
+    # The same harmless probes as the owner (host, .env) must be allowed, or the probe proves nothing.
+    owner = _probe([".venv/bin/python", "-"], HARMLESS)
+    ok = all(owner.get(k) == "ALLOWED" for k in HARMLESS) and owner.get("user") != "rag_reader"
+    record("the same probes as the owner are allowed (probe is real)", ok, json.dumps(owner)[:200])
+
+
+def check_ports() -> None:
+    raw = run(
+        [
+            "docker",
+            "ps",
+            "--filter",
+            "label=com.docker.compose.project=knowledge-assistant",
+            "--format",
+            "{{.Names}} {{.Ports}}",
+        ]
+    )[1]
+    bindings = [
+        port.strip()
+        for line in raw.splitlines()
+        for port in (line.split(" ", 1) + [""])[1].split(",")
+        if "->" in port
+    ]
+    ok = bool(bindings) and all(b.startswith("127.0.0.1:") for b in bindings)
+    record("every published port on 127.0.0.1 only", ok, "; ".join(bindings))
+    names = run(["docker", "ps", "-q", "--filter", "label=com.docker.compose.project=knowledge-assistant"])[1]
+    opts = run(["docker", "inspect", "--format", "{{.Name}} {{.HostConfig.SecurityOpt}}", *names.split()])[1]
+    missing = [line.split()[0] for line in opts.splitlines() if "no-new-privileges:true" not in line]
+    record(
+        "no-new-privileges on every running service", bool(names) and not missing, ", ".join(missing) or "all"
+    )
+
+
+def stage_hardening(person: bool) -> list[str]:
+    check_secrets()
+    _restarted.clear()  # the overlay may have changed: restart even if the login stage already did
+    restart_hosted()
+    check_container()
+    check_database()
+    check_ports()
+    cookies = session_cookies()
+    topics = http("GET", "/api/v1/topics", headers={"Cookie": cookies.get("admin", "")})[2]
+    n = len(topics.get("documents", [])) if isinstance(topics, dict) else -1
+    record("the api still answers as rag_reader (/topics for admin = 6)", n == 6, str(n))
+    return []
+
+
 # ---------------------------------------------------------------- main
 
-RUNNERS: dict[str, Callable[[bool], list[str]]] = {"login": stage_login}
+RUNNERS: dict[str, Callable[[bool], list[str]]] = {"login": stage_login, "hardening": stage_hardening}
 PERSON = {"login"}  # stages with a person check: their verdict is provisional until signed
 
 
