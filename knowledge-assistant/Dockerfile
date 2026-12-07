@@ -23,10 +23,14 @@ RUN poetry install --only main --no-root
 # ---- final ----
 FROM python:3.12-slim AS final
 
+# The git commit this image was built from: the `release` on every Langfuse trace (stage 06)
+ARG GIT_SHA=unknown
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:${PATH}" \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app/src \
+    GIT_SHA=${GIT_SHA}
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app
 

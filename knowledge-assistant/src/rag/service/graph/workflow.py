@@ -40,6 +40,7 @@ from rag.service.graph.state import (
 )
 from rag.service.graph.structured import ChatFn, StructuredOutputError, ask_json
 from rag.service.retrieval import RetrievedChunk
+from rag.service.tracing import Tracing
 
 logger = logging.getLogger(__name__)
 
@@ -54,13 +55,18 @@ class Deps:
     chat: ChatFn = llm.chat
     retrieve: Callable[..., list[RetrievedChunk]] = retrieval.retrieve
     settings: Settings = field(default_factory=get_settings)
+    tracing: Tracing = field(default_factory=Tracing.disabled)  # stage 06: a span per step (D31)
 
 
-def _timed(name: str, fn: Callable[[GraphState], dict[str, Any]]) -> Callable[[GraphState], dict[str, Any]]:
+def _timed(
+    name: str, fn: Callable[[GraphState], dict[str, Any]], tracing: Tracing
+) -> Callable[[GraphState], dict[str, Any]]:
     def run(state: GraphState) -> dict[str, Any]:
-        start = time.perf_counter()
-        update = fn(state)
-        update["timings_ms"] = {name: round((time.perf_counter() - start) * 1000, 1)}
+        with tracing.step(name) as span:
+            start = time.perf_counter()
+            update = fn(state)
+            update["timings_ms"] = {name: round((time.perf_counter() - start) * 1000, 1)}
+            span.record(dict(state), update)
         return update
 
     return run
@@ -93,6 +99,7 @@ def _snippet(c: RetrievedChunk) -> str:
 def build_graph(deps: Deps | None = None) -> Any:
     d = deps or Deps()
     s = d.settings
+    chat = d.tracing.wrap_chat(d.chat)  # one generation per model call when traced
 
     def guardrail(state: GraphState) -> dict[str, Any]:
         msgs = [
@@ -100,7 +107,7 @@ def build_graph(deps: Deps | None = None) -> Any:
             {"role": "user", "content": f"Question:\n{state['question']}"},
         ]
         try:
-            verdict, res = ask_json(d.chat, GuardrailVerdict, msgs, s.guardrail_alias, max_tokens=80)
+            verdict, res = ask_json(chat, GuardrailVerdict, msgs, s.guardrail_alias, max_tokens=80)
         except StructuredOutputError:
             # Fail open: the guardrail only blocks abuse; access control does not depend on it (SQL does).
             logger.warning("guardrail output invalid twice; request allowed")
@@ -123,7 +130,7 @@ def build_graph(deps: Deps | None = None) -> Any:
             {"role": "user", "content": f"Question:\n{state['question']}\n\n{format_excerpts(chunks)}"},
         ]
         try:
-            verdict, res = ask_json(d.chat, GradeVerdict, msgs, s.grade_alias, max_tokens=64)
+            verdict, res = ask_json(chat, GradeVerdict, msgs, s.grade_alias, max_tokens=64)
         except StructuredOutputError:
             # Keep them all: generate is told to say "not answerable" when they don't hold the answer.
             logger.warning("grade output invalid twice; passing all %d chunks to generate", len(chunks))
@@ -137,7 +144,7 @@ def build_graph(deps: Deps | None = None) -> Any:
             {"role": "user", "content": f"Question:\n{state['question']}"},
         ]
         try:
-            out, res = ask_json(d.chat, RewriteResult, msgs, s.rewrite_alias, max_tokens=64)
+            out, res = ask_json(chat, RewriteResult, msgs, s.rewrite_alias, max_tokens=64)
         except StructuredOutputError:
             return {"query": state["question"], "attempts": s.max_retrieval_attempts}  # give up searching
         return {"query": out.query, "models": {"rewrite": res.model_used}}
@@ -150,7 +157,7 @@ def build_graph(deps: Deps | None = None) -> Any:
         msgs = [{"role": "system", "content": PROMPTS["generate"]}, {"role": "user", "content": user}]
         attempts = state.get("generate_attempts", 0) + 1
         try:
-            draft, res = ask_json(d.chat, AnswerDraft, msgs, s.generate_alias, max_tokens=512)
+            draft, res = ask_json(chat, AnswerDraft, msgs, s.generate_alias, max_tokens=512)
         except StructuredOutputError:
             return {"draft": None, "generate_attempts": attempts, "citation_error": "invalid JSON"}
         return {"draft": draft, "generate_attempts": attempts, "models": {"generate": res.model_used}}
@@ -188,7 +195,7 @@ def build_graph(deps: Deps | None = None) -> Any:
             {"role": "system", "content": PROMPTS["general"]},
             {"role": "user", "content": state["question"]},
         ]
-        res = d.chat(msgs, alias=s.general_alias, max_tokens=400, temperature=0.2)
+        res = chat(msgs, alias=s.general_alias, max_tokens=400, temperature=0.2)
         return {
             "answer": f"{GENERAL_LABEL}\n\n{res.text}",
             "answer_source": "general_knowledge",
@@ -222,7 +229,7 @@ def build_graph(deps: Deps | None = None) -> Any:
         ("validate_citations", validate_citations),
         ("answer_general", answer_general),
     ]:
-        g.add_node(name, _timed(name, fn))
+        g.add_node(name, _timed(name, fn, d.tracing))
     g.add_edge(START, "guardrail")
     g.add_conditional_edges("guardrail", after_guardrail, ["retrieve", "refuse"])
     g.add_edge("refuse", END)
@@ -235,30 +242,44 @@ def build_graph(deps: Deps | None = None) -> Any:
     return g.compile()
 
 
-def ask(question: str, user_groups: list[str] | None, graph: Any | None = None) -> AskResult:
-    """Run the graph for one question. `user_groups` come from the caller's identity, never the question."""
+def ask(
+    question: str,
+    user_groups: list[str] | None,
+    graph: Any | None = None,
+    *,
+    tracing: Tracing | None = None,
+    caller_id: str = "dev",
+) -> AskResult:
+    """Run the graph for one question. `user_groups` come from the caller's identity, never the question.
+
+    With `tracing` (stage 06) the run is one Langfuse trace; `caller_id` is stored only as a salted hash."""
     question = question.strip()
     if not question:
         raise ValueError("question is empty")
     start = time.perf_counter()
+    groups = retrieval.normalize_groups(user_groups)
     state: GraphState = {
         "question": question,
-        "user_groups": retrieval.normalize_groups(user_groups),
+        "user_groups": groups,
         "query": question,
         "attempts": 0,
         "generate_attempts": 0,
         "models": {},
         "timings_ms": {},
     }
-    final = (graph or build_graph()).invoke(state)
-    timings = dict(final.get("timings_ms", {}))
-    timings["total"] = round((time.perf_counter() - start) * 1000, 1)
-    return AskResult(
-        answer=final["answer"],
-        answer_source=final["answer_source"],
-        citations=final.get("citations", []),
-        model_used=final.get("model_used"),
-        retrieval_attempts=final.get("attempts", 0),
-        timings_ms=timings,
-        models=final.get("models", {}),
-    )
+    with (tracing or Tracing.disabled()).request(question, groups, caller_id) as trace:
+        final = (graph or build_graph()).invoke(state)
+        timings = dict(final.get("timings_ms", {}))
+        timings["total"] = round((time.perf_counter() - start) * 1000, 1)
+        result = AskResult(
+            answer=final["answer"],
+            answer_source=final["answer_source"],
+            citations=final.get("citations", []),
+            model_used=final.get("model_used"),
+            retrieval_attempts=final.get("attempts", 0),
+            timings_ms=timings,
+            models=final.get("models", {}),
+            trace_id=trace.trace_id,
+        )
+        trace.finish(result)
+    return result

@@ -37,4 +37,5 @@ router_settings:
 litellm_settings:
   drop_params: true
   request_timeout: 120    # CPU embedding of a 32-chunk batch can be slow
-  # Langfuse callbacks (model-level traces) are added in stage 06, when the keys exist.
+  # No Langfuse callback here (D31): it would send prompts, restricted chunks included, unmasked.
+  # The service traces each model call itself (src/rag/service/tracing.py), with masking.

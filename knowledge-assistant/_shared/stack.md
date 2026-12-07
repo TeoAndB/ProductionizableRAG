@@ -16,6 +16,7 @@ One home for what the project runs on. Decisions behind it: D1-D11 in `../../pro
 | CLI | `typer` |
 | API | `fastapi`, `uvicorn[standard]`, `httpx` (core-ai-service stage 01) |
 | Answer graph | `langgraph` 1.2 (brings `langchain-core`; core-ai-service stage 04) |
+| Tracing | `langfuse` 5.3 (OpenTelemetry-based; core-ai-service stage 06, D31): traces to Langfuse Cloud EU, masked in `src/rag/service/tracing.py`; off without keys |
 | config files | `pyyaml` |
 | dev | `pytest`, `ruff`, `mypy` |
 

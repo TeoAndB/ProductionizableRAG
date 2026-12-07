@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import OperationalError
 
 from rag.common.llm import LLMUnavailableError
-from rag.service.auth import get_caller_groups
+from rag.service.auth import get_caller_groups, get_caller_id
 from rag.service.graph import AskResult, Citation
 from rag.service.graph.state import AnswerSource
 
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["ask"])
 
-AskFn = Callable[[str, list[str]], AskResult]
+AskFn = Callable[[str, list[str], str], AskResult]  # question, groups, caller id
 TopicsFn = Callable[[list[str]], list[str]]
 
 
@@ -39,7 +39,7 @@ class AskResponse(BaseModel):
     citations: list[Citation] = Field(description="Empty unless `answer_source` is `documents`.")
     model_used: str | None = Field(description="Model alias that wrote the answer (shows a fallback).")
     timings_ms: dict[str, float] = Field(description="Milliseconds per step, and `total`.")
-    trace_id: str
+    trace_id: str = Field(description="The Langfuse trace of this answer (a random id when tracing is off).")
 
 
 class TopicsResponse(BaseModel):
@@ -74,6 +74,7 @@ def ask_question(
     request: Request,
     body: Annotated[AskRequest, Body(openapi_examples=EXAMPLES)],
     groups: Annotated[list[str], Depends(get_caller_groups)],
+    caller_id: Annotated[str, Depends(get_caller_id)],
 ) -> AskResponse:
     """Answer from the internal documents your groups may read, with citations; otherwise a labelled
     general-knowledge answer (D27). Runs in a worker thread; the graph makes 3-5 model calls."""
@@ -81,7 +82,7 @@ def ask_question(
     if not state.ask_slots.acquire(timeout=state.settings.ask_queue_timeout_s):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "busy: too many questions, try again")
     try:
-        result: AskResult = state.ask_fn(body.question, groups)
+        result: AskResult = state.ask_fn(body.question, groups, caller_id)
     except LLMUnavailableError as e:
         logger.warning("ask failed, models unavailable: %s", e)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the language models are unavailable") from e
@@ -96,7 +97,7 @@ def ask_question(
         citations=result.citations,
         model_used=result.model_used,
         timings_ms=result.timings_ms,
-        trace_id=uuid.uuid4().hex,
+        trace_id=result.trace_id or uuid.uuid4().hex,
     )
 
 

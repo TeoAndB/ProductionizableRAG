@@ -56,6 +56,7 @@ class AskResult(BaseModel):
     retrieval_attempts: int
     timings_ms: dict[str, float]
     models: dict[str, str]  # step -> alias that actually answered (shows fallbacks)
+    trace_id: str | None = None  # the Langfuse trace id when tracing is on (stage 06)
 
 
 def _add_times(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:

@@ -215,6 +215,7 @@ Rules for `general_knowledge` answers:
   the hardened stack behind `tailscale serve` for the tech lead's phone (D29, [deployment_options.md](deployment_options.md) section 7).
 
 ### 06_tracing: Langfuse spans and latencies
+- **Changed by D31 (accepted 2026-12-06):** no LiteLLM callback and no LangGraph `CallbackHandler`; the service records its own spans and generations in `src/rag/service/tracing.py`, masks restricted content before export, hashes the caller with `TRACE_SALT`, and must stay outage-safe. Contract: `knowledge-assistant/pipelines/core-ai-service/stages/06_tracing/CONTEXT.md`. Runs on branch `core-ai-service-tracing-and-evals`.
 - **Reads:** course `src/services/langfuse/tracer.py`.
 - **Builds:**
   - One Langfuse trace per `/ask` (`user_id` = hashed caller, tags = groups).
@@ -225,6 +226,7 @@ Rules for `general_knowledge` answers:
 - **Check:** `python _tools/check_traces.py` sends 3 requests, then uses the Langfuse API to fetch the traces and asserts that the spans `retrieval` and `generation` exist with latency and `model` set.
 
 ### 07_tests-ci: test suite and pipeline
+- **Changed 2026-12-07 (D30, the move accepted):** `.github/workflows/ci.yml` is built by deployment stage `04_ci` (`plans/secure_hosting_icm_plan.md`); this stage keeps the pytest suite, ruff and pre-commit, and its check runs locally.
 - **Builds:**
   - `tests/unit/` covers schemas, RRF fusion, citation validation and config.
   - `tests/api/` uses the FastAPI `TestClient` with the graph and DB faked.

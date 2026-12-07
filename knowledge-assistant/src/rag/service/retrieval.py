@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable, Iterable, Sequence
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import Engine
@@ -40,6 +40,13 @@ class RetrievedChunk(BaseModel):
     score: float  # RRF score, higher is better
     vector_rank: int | None  # 1-based rank in the vector top-N, None if not there
     text_rank: int | None  # 1-based rank in the full-text top-N, None if not there
+    # The chunk's labels. Empty (unknown) counts as restricted, so tracing masks it (fail closed).
+    access_groups: list[str] = Field(default_factory=list)
+
+
+def is_restricted(chunk: RetrievedChunk) -> bool:
+    """True unless every employee may read the chunk. Tracing masks restricted text (D31)."""
+    return set(chunk.access_groups) != {BASE_GROUP}
 
 
 def normalize_groups(groups: Iterable[str] | None) -> list[str]:
