@@ -139,6 +139,10 @@ Deployment is its own ICM pipeline, `pipelines/deployment/`. Its stages hang off
 extending that pipeline's numbering, so core keeps stages 01-08 (and 09 stays free for operational data). Each stage
 starts only when the core stage it depends on has passed.
 
+**Superseded 2026-12-07:** the stage table of record is now [secure_hosting_icm_plan.md](secure_hosting_icm_plan.md)
+section 3 (01_login, 02_hardening, 03_tailnet-access, 04_ci, 05_cd, later 06_operate and 07_multi-user). The table
+below is kept as the history of the decision.
+
 | Stage | Starts after | Job | Check |
 |---|---|---|---|
 | `01_secure-hosting` (**D29, proposed; replaces `01_tailnet-preview`, D23 superseded**) | core `05_api-swagger` passes | One user opens the assistant from a phone: a minimal chat page with login (username, scrypt-hashed password, session cookie, lockout), hardened containers, a read-only database account for the API, `tailscale serve` on the tailnet only, an access rule and host firewall allowing only port 443, and `host.sh` (`up`, `down`, `status`, `set-password`) | script: login required on every route, lockout works, `/docs` and the groups header are off, containers non-root/read-only/no capabilities, the API cannot write to the database, only 443 reachable over the tailnet; a **person** logs in from the phone |
