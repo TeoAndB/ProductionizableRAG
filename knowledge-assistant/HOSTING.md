@@ -131,3 +131,33 @@ Note: `_tools/check_ask.py` (core stage 05) restarts the app in dev mode. Run `.
 | "too many attempts" on the phone | wait 15 minutes, or `docker restart knowledge-assistant-api-1` (clears the lockout) |
 | forgot a password | `./host.sh users --reset NAME` |
 | the link does not open | the Tailscale app is on and signed in on the phone; `./host.sh status` on the laptop |
+
+## 8. CI: every pull request is tested on GitHub (stage 04_ci, D30)
+
+`.github/workflows/ci.yml` (repository root) runs on every pull request to `main` and every push to `main`,
+on GitHub's own `ubuntu-24.04` machines, with a read-only token and no secrets:
+
+| Job | What it runs |
+|---|---|
+| `lint` | `ruff check`, `ruff format --check` (the version in `poetry.lock`), `shellcheck host.sh`, `links.py` |
+| `test` | `poetry install` from the lock file, the offline `pytest` suite with the 85 % coverage floor, `mypy` |
+| `secrets` | gitleaks over the whole git history |
+| `image` | `docker compose config` for the dev and hosted files with a dummy env, `docker build` of the api (not pushed) |
+
+No model runs on GitHub: tests that need the live stack are marked `integration` and are left out. Every action is
+pinned to a commit SHA and every image to a digest; Dependabot (`.github/dependabot.yml`) proposes updates weekly,
+as pull requests that go through the same CI.
+
+Before pushing, run the same rules and jobs on the laptop:
+
+```
+.venv/bin/python _tools/check_ci.py
+```
+
+**One-time settings on GitHub (the tech lead):**
+1. Settings > Rules > Rulesets > New branch ruleset, target `main` (the default branch): turn on "Require a pull
+   request before merging", "Require status checks to pass" with `lint`, `test`, `secrets` and `image`
+   (they appear after the first CI run), "Block force pushes" and "Restrict deletions". Enforcement: Active.
+2. Settings > Actions > General > "Approval for running fork pull request workflows from contributors": "Require
+   approval for all external contributors". Workflow permissions: "Read repository contents".
+3. Push the branch, open a pull request, and wait for 4 green checks.
