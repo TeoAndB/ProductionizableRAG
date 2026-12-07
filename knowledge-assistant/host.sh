@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# host.sh - run the Knowledge Assistant on this laptop and open it from your phone (deployment stages 01-03, D29).
+# host.sh - run the Knowledge Assistant on this laptop and open it from your phone (deployment stages 01-05).
 #
 #   ./host.sh up                     start everything and open the private link (first run: installs Tailscale,
 #                                    creates the five logins, turns on the firewall)
@@ -8,6 +8,10 @@
 #   ./host.sh users                  new passwords for all five logins (written to ~/knowledge-assistant-logins.txt)
 #   ./host.sh users --reset NAME     a new password for one login (employee, trading, investment, compliance, admin)
 #   ./host.sh policy                 print the Tailscale access rule to paste in the admin console
+#   ./host.sh deploy                 one deploy pass: deploy main if it moved and its CI passed (stage 05, D30)
+#   ./host.sh deploy --install       the deploy clone + a systemd user timer: a pass every 5 minutes
+#   ./host.sh deploy --pause         passes do nothing (dev work on the same containers); --resume to undo
+#   ./host.sh deploy --status        what is deployed; --uninstall removes the timer
 #
 # Safety (D29): the link works only on devices signed in to your Tailscale account (never public); the firewall
 # lets those devices reach only HTTPS; every page needs a login; the app runs in a locked-down container with a
@@ -133,6 +137,15 @@ cmd_status() {
     say "Link"; echo "Tailscale not installed or not signed in"
   fi
   say "Firewall"; sudo ufw status | head -n 12
+  say "Deployer"; $PY _tools/deploy.py status
+}
+
+cmd_deploy() {
+  case "${1:---run}" in
+    --run) preflight; $PY _tools/deploy.py run ;;
+    --install | --uninstall | --pause | --resume | --status) $PY _tools/deploy.py "${1#--}" ;;
+    *) die "usage: ./host.sh deploy [--install|--uninstall|--pause|--resume|--status]" ;;
+  esac
 }
 
 cmd_users() {
@@ -157,5 +170,6 @@ case "${1:-}" in
   status) cmd_status ;;
   users) shift; cmd_users "$@" ;;
   policy) cmd_policy ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  deploy) shift; cmd_deploy "$@" ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

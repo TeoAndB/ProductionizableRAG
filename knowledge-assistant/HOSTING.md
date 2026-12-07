@@ -161,3 +161,36 @@ Before pushing, run the same rules and jobs on the laptop:
 2. Settings > Actions > General > "Approval for running fork pull request workflows from contributors": "Require
    approval for all external contributors". Workflow permissions: "Read repository contents".
 3. Push the branch, open a pull request, and wait for 4 green checks.
+
+## 9. CD: every passing merge goes live on the laptop (stage 05_cd, D30)
+
+The laptop **pulls**; GitHub never connects to it and holds no secret. A systemd user timer runs a deploy pass
+every 5 minutes, from a separate deploy clone, `~/knowledge-assistant-deploy` (the copy you edit is never touched;
+both share one `.env` and one `.venv` through links):
+
+1. `git fetch` `main`. Nothing new: done.
+2. Ask GitHub's public API (no token) whether `ci.yml` passed for that exact commit. Still running: wait for the
+   next pass. Failed: skip that commit for good.
+3. Tag the running image `knowledge-assistant-api:previous`, check out the commit, build the api with its commit
+   id, update the read-only database account, restart **only the api**.
+4. Wait until `/api/v1/health/live` reports the new commit (`"release"`), then the smoke test
+   (`check_hosting.py --smoke`: login, groups, defences, hardening, one `/ask`).
+5. Anything fails: the `previous` image is restarted and the commit is remembered as failed. The link stays up.
+
+| Command | What it does |
+|---|---|
+| `./host.sh deploy --install` | creates the deploy clone and turns the timer on (after `secure-hosting` is merged to `main`) |
+| `./host.sh deploy` | one pass now |
+| `./host.sh deploy --status` | the deployed commit, the last failure, what is running |
+| `./host.sh deploy --pause` / `--resume` | switch automatic deploys off while you work in dev mode on the same containers |
+| `./host.sh deploy --uninstall` | remove the timer (clone and state are kept) |
+
+State: `~/.local/state/knowledge-assistant/deployed.json` and `deploy.log`; `journalctl --user -u ka-deploy`. Run
+`loginctl enable-linger "$USER"` once so the timer also runs while you are logged out.
+
+Not deployed automatically: changes to postgres, LiteLLM or Ollama (`infra/` other than the hosted overlay and the
+reader SQL). The deployer logs "infra changed: run ./host.sh up"; run it when convenient. The deployer itself is
+part of the repository: a merged change to `_tools/deploy.py` is used from the next pass on.
+
+The drill: `.venv/bin/python _tools/check_cd.py` (a local bare repository as `origin`, a fake CI status; a passing
+commit, a failed CI, a broken release rolled back, pause and resume). Pause the real deployer before running it.

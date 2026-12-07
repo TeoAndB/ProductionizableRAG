@@ -5,6 +5,7 @@ Run from knowledge-assistant/ with the stack up:
   .venv/bin/python _tools/check_hosting.py --stage hardening   stage 02: container and database account
   .venv/bin/python _tools/check_hosting.py --stage access      stage 03: host.sh, firewall, Tailscale
   .venv/bin/python _tools/check_hosting.py                     all three (stage 03's check); `sudo -v` first
+  .venv/bin/python _tools/check_hosting.py --smoke             the deployer's smoke test (stage 05), no file
 Never prints a password or a secret.
 
 --stage login
@@ -525,6 +526,33 @@ def stage_access(person: bool) -> list[str]:
     ]
 
 
+# ---------------------------------------------------------------- the deployer's smoke test (stage 05)
+
+
+def smoke() -> int:
+    """After a deploy: the running api as it is (no rebuild, tests or sudo; one /ask). Exit 1 on failure."""
+    check_unauthenticated()
+    cookies = session_cookies()
+    check_accounts(cookies)
+    if set(cookies) >= {"employee", "trading", "admin"}:
+        check_login_defences(cookies)
+        s, _, b = http("POST", "/api/v1/ask", {"question": VAR_Q}, {"Cookie": cookies["trading"]})
+        b = b if isinstance(b, dict) else {}
+        record(
+            "one /ask (trading, VaR) answers from the documents",
+            s == 200 and b.get("answer_source") == "documents",
+            f"{s}, {b.get('answer_source')}",
+        )
+    check_container()
+    check_database()
+    failed = [n for n, state, _ in rows if state == "fail"]
+    print(
+        f"smoke: {len(rows) - len(failed)}/{len(rows)} ok"
+        + (f"; failed: {', '.join(failed)}" if failed else "")
+    )
+    return 1 if failed else 0
+
+
 # ---------------------------------------------------------------- main
 
 RUNNERS: dict[str, Callable[[bool], list[str]]] = {
@@ -570,7 +598,10 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--stage", choices=list(RUNNERS), help="run one stage's checks (default: all)")
+    parser.add_argument("--smoke", action="store_true", help="the deployer's smoke test (stage 05); no file")
     args = parser.parse_args()
+    if args.smoke:
+        return smoke()
     ran = [args.stage] if args.stage else list(RUNNERS)
     person_steps: list[str] = []
     for stage in ran:
