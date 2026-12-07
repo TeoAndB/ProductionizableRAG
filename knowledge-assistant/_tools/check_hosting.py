@@ -3,6 +3,8 @@
 Run from knowledge-assistant/ with the stack up:
   .venv/bin/python _tools/check_hosting.py --stage login       stage 01: login, sessions, groups, headers
   .venv/bin/python _tools/check_hosting.py --stage hardening   stage 02: container and database account
+  .venv/bin/python _tools/check_hosting.py --stage access      stage 03: host.sh, firewall, Tailscale
+  .venv/bin/python _tools/check_hosting.py                     all three (stage 03's check); `sudo -v` first
 Never prints a password or a secret.
 
 --stage login
@@ -23,8 +25,13 @@ Never prints a password or a secret.
   3. the API's database account reads but cannot update, insert, delete, truncate, create, drop, COPY TO
      PROGRAM or escalate; the same harmless probes as the owner are allowed (so the probe is real)
   4. every published port bound to 127.0.0.1; every service has no-new-privileges
-Writes the stage's output/check.md. The first line is `fail: <why>` when a script check fails, otherwise
-`pass`, or `provisional: awaiting human review` when the stage also has a person check.
+--stage access
+  1. shellcheck on host.sh; the host.sh and hosting.py tests
+  2. firewall (ufw, sudo without a prompt): active, deny incoming, the only allow rule 443/tcp on tailscale0
+  3. Tailscale installed; once signed in: `serve` proxies 443 to the api only, Funnel (public internet) off;
+     until then that row is `pending` for the tech lead
+Writes the stage's output/check.md (all stages: stage 03's). The first line is `fail: <why>` when a script
+check fails, otherwise `pass`, or `provisional: awaiting human review` when the stage also has a person check.
 """
 
 from __future__ import annotations
@@ -51,7 +58,7 @@ import hosting  # noqa: E402
 from rag.service.graph import GENERAL_LABEL  # noqa: E402
 from rag.service.login import COOKIE, SessionSigner, load_accounts  # noqa: E402
 
-STAGES = {"login": "01_login", "hardening": "02_hardening"}
+STAGES = {"login": "01_login", "hardening": "02_hardening", "access": "03_tailnet-access"}
 BASE = "http://127.0.0.1:8000"
 CONTAINER = "knowledge-assistant-api-1"
 TOPICS = {"employee": 2, "trading": 4, "investment": 3, "compliance": 6, "admin": 6}  # governance section 11
@@ -442,10 +449,90 @@ def stage_hardening(person: bool) -> list[str]:
     return []
 
 
+# ---------------------------------------------------------------- stage 03: tailnet access
+
+
+def check_access_code() -> None:
+    record("shellcheck host.sh", *_short(run(["shellcheck", "host.sh"])))
+    usage = run(["./host.sh"])[1]
+    record(
+        "host.sh prints its usage", all(c in usage for c in ("up", "down", "status", "users", "policy")), ""
+    )
+    tests = ["tests/unit/test_hosting_tool.py"]
+    record(
+        "hosting tool tests",
+        *_short(run([".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests])),
+    )
+
+
+def check_firewall() -> None:
+    name = "firewall: deny incoming, only 443/tcp on tailscale0"
+    ok, fw = run(["sudo", "-n", "ufw", "status", "verbose"])
+    if not ok:
+        record(name, False, "could not read (run `sudo -v` first)")
+        return
+    lines = fw.splitlines()
+    start = next((i + 1 for i, line in enumerate(lines) if line.startswith("--")), len(lines))
+    rules = [line for line in lines[start:] if line.strip()]
+    allow_in = [r for r in rules if "ALLOW IN" in r]
+    ok = (
+        "Status: active" in fw
+        and "deny (incoming)" in fw
+        and len(allow_in) >= 1
+        and all(r.startswith("443/tcp") and " on tailscale0 " in r for r in allow_in)
+    )
+    record(name, ok, " | ".join(" ".join(r.split()) for r in rules))
+
+
+def check_tailscale() -> None:
+    ok, ver = run(["tailscale", "version"])
+    record("Tailscale installed", ok, ver.splitlines()[0] if ver else "")
+    if not ok:
+        return
+    ok, raw = run(["tailscale", "status", "--json"])
+    state = json.loads(raw).get("BackendState") if ok and raw.startswith("{") else "unknown"
+    if state != "Running":
+        record(
+            "Tailscale signed in, link open", None, f"{state}: the tech lead runs ./host.sh up and signs in"
+        )
+        return
+    ok, raw = run(["tailscale", "serve", "status", "--json"])
+    cfg = json.loads(raw) if ok and raw.startswith("{") else {}
+    proxies = [
+        h.get("Proxy") for web in cfg.get("Web", {}).values() for h in web.get("Handlers", {}).values()
+    ]
+    funnel = any(cfg.get("AllowFunnel", {}).values())
+    ok = proxies == [BASE] and set(cfg.get("TCP", {})) == {"443"} and not funnel
+    record(
+        "tailscale serve: 443 -> api only, Funnel off", ok, json.dumps({"proxies": proxies, "funnel": funnel})
+    )
+
+
+def stage_access(person: bool) -> list[str]:
+    check_access_code()
+    check_firewall()
+    check_tailscale()
+    return [
+        "- `./host.sh up`: sign the laptop in to Tailscale (same account as the phone); if it asks, turn on",
+        "  MagicDNS and HTTPS certificates in the admin console and run it again",
+        "- on the phone, with the Tailscale app signed in: open the link, sign in as `employee`, ask the VaR",
+        "  question (labelled general answer), sign out, sign in as `trading`, ask again (answer from",
+        "  trading-desk-limits.md)",
+        "- paste the access rule from `./host.sh policy` at https://login.tailscale.com/admin/acls; turn on",
+        "  two-factor sign-in for the Tailscale account",
+        "- save the passwords from `~/knowledge-assistant-logins.txt` in a password manager, then delete it",
+        "- then re-run `sudo -v && .venv/bin/python _tools/check_hosting.py`: the Tailscale row must say ok",
+    ]
+
+
 # ---------------------------------------------------------------- main
 
-RUNNERS: dict[str, Callable[[bool], list[str]]] = {"login": stage_login, "hardening": stage_hardening}
-PERSON = {"login"}  # stages with a person check: their verdict is provisional until signed
+RUNNERS: dict[str, Callable[[bool], list[str]]] = {
+    "login": stage_login,
+    "hardening": stage_hardening,
+    "access": stage_access,
+}
+PERSON = {"login", "access"}  # stages with a person check: their verdict is provisional until signed
 
 
 def write_check(stage: str, ran: list[str], person_steps: list[str]) -> str:

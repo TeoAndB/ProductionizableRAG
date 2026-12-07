@@ -8,6 +8,7 @@ Run from knowledge-assistant/ with .venv/bin/python:
       (or written to PATH, mode 600) and never stored; .env keeps only scrypt hashes.
   _tools/hosting.py has-users            exit 0 when HOSTED_USERS is set
   _tools/hosting.py get NAME             print one value from .env (for host.sh)
+  _tools/hosting.py policy TAILSCALE_IP  the Tailscale access rule to paste in the admin console (stage 03)
 """
 
 from __future__ import annotations
@@ -128,12 +129,25 @@ def users(reset: str | None, to_file: str | None) -> None:
     text = "\n".join(lines) + "\n"
     if to_file:
         path = Path(to_file).expanduser()
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        # --reset appends, so the other accounts' passwords in the file are kept
+        flags = os.O_WRONLY | os.O_CREAT | (os.O_APPEND if reset else os.O_TRUNC)
+        fd = os.open(path, flags, 0o600)
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w") as f:
-            f.write(text)
+            f.write(text if not reset else "\n" + text)
         print(f"{len(shown)} account(s) written to {path} (only you can read it); hashes in .env.")
     else:
         print(text)
+
+
+def policy(ip: str) -> None:
+    """Tailnet members may reach this laptop on 443 only. It replaces the default "everything may reach
+    everything", so SSH and every other port of the laptop are closed to the tailnet too."""
+    rule = {
+        "acls": [{"action": "accept", "src": ["autogroup:member"], "dst": [f"{ip}:443"]}],
+        "ssh": [],
+    }
+    print(json.dumps(rule, indent=2))
 
 
 def main(argv: list[str]) -> int:
@@ -155,6 +169,8 @@ def main(argv: list[str]) -> int:
         return apply_reader()
     elif cmd == "has-users":
         return 0 if get("HOSTED_USERS") else 1
+    elif cmd == "policy" and args:
+        policy(args[0])
     elif cmd == "get" and args:
         value = get(args[0])
         if value is None:
