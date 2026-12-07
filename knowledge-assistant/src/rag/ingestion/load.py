@@ -46,12 +46,12 @@ def _upsert_document(conn: Any, first: ChunkRecord) -> Any:
         "language": first.language,
         "is_synthetic": first.is_synthetic,
     }
-    stmt = pg_insert(Document).values(**values)
-    stmt = stmt.on_conflict_do_update(
+    insert = pg_insert(Document).values(**values)
+    upsert = insert.on_conflict_do_update(
         index_elements=[Document.sha256],
-        set_={k: stmt.excluded[k] for k in values if k != "sha256"} | {"ingested_at": datetime.now(UTC)},
+        set_={k: insert.excluded[k] for k in values if k != "sha256"} | {"ingested_at": datetime.now(UTC)},
     ).returning(Document.id)
-    return conn.execute(stmt).scalar_one()
+    return conn.execute(upsert).scalar_one()
 
 
 def load_chunks(path: Path) -> dict[str, Any]:

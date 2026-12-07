@@ -16,6 +16,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 import httpx
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
@@ -67,7 +68,7 @@ def _is_connection_failure(exc: BaseException) -> bool:
     wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
     reraise=False,
 )
-def _create(client: OpenAI, **kwargs):  # type: ignore[no-untyped-def]
+def _create(client: OpenAI, **kwargs: Any) -> Any:
     return client.chat.completions.with_raw_response.create(**kwargs)
 
 

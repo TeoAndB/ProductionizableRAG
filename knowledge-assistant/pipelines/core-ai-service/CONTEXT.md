@@ -16,7 +16,7 @@ orchestrates the build.
 | [04_agent-graph](stages/04_agent-graph/CONTEXT.md) | LangGraph steps, prompts, structured outputs, D27 answer sources | script `_tools/check_graph.py` + **person** reviews prompts |
 | [05_api-swagger](stages/05_api-swagger/CONTEXT.md) | `/ask`, `/topics`, schemas, Swagger examples; then deployment `01_secure-hosting` (D29) | script `_tools/check_ask.py` |
 | [06_tracing](stages/06_tracing/CONTEXT.md) | Langfuse trace per `/ask`, a span per step, masked at the source (D31) | script `_tools/check_traces.py` (live traces, masking, outage drill) |
-| 07_tests-ci | pytest suite, ruff, pre-commit (GitHub Actions moved to deployment `04_ci`, D30, 2026-12-07) | script |
+| [07_tests-ci](stages/07_tests-ci/CONTEXT.md) | pytest suite with a coverage floor, ruff, mypy, pre-commit (GitHub Actions moved to deployment `04_ci`, D30, 2026-12-07) | script `_tools/check_tests.py` |
 | 08_evals | Langfuse experiment on the golden set | script + **person** signs thresholds |
 
 A stage's contract (`stages/NN_*/CONTEXT.md`) is written when the stage starts, from the plan's stage section. Paths

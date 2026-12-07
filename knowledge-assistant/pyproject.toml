@@ -33,6 +33,8 @@ pytest = "^8"
 ruff = ">=0.6"
 mypy = "^1.11"
 types-pyyaml = "^6"
+pytest-cov = "^7.1.0"
+pre-commit = "^4.7.0"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
@@ -49,6 +51,25 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# Plain `pytest` is the offline suite (no containers); `pytest -m integration` runs the live tests (stage 07).
+addopts = ["-m", "not integration", "--strict-markers"]
+markers = ["integration: needs the running stack (Postgres with loaded chunks, LiteLLM); run with -m integration"]
+
+[tool.coverage.run]
+# The service and the shared code. Ingestion (CLI, loader) needs the database; its stage checks cover it.
+source = ["rag.service", "rag.common"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# Offline suite measured 89 % on 2026-12-07 (core-ai-service stage 07); the floor is that, rounded down to 5.
+fail_under = 85
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+warn_unused_ignores = true
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["typer.Option", "typer.Argument"]

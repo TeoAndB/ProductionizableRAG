@@ -19,7 +19,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from langgraph.graph import END, START, StateGraph
 
@@ -58,9 +58,15 @@ class Deps:
     tracing: Tracing = field(default_factory=Tracing.disabled)  # stage 06: a span per step (D31)
 
 
-def _timed(
-    name: str, fn: Callable[[GraphState], dict[str, Any]], tracing: Tracing
-) -> Callable[[GraphState], dict[str, Any]]:
+class Node(Protocol):
+    """A LangGraph node as its type stubs expect it: called with the state by keyword name `state`."""
+
+    def __call__(self, state: GraphState) -> dict[str, Any]: ...
+
+
+def _timed(name: str, fn: Callable[[GraphState], dict[str, Any]], tracing: Tracing) -> Node:
+    """The step as a graph node: its time in `timings_ms`, and its trace span (stage 06)."""
+
     def run(state: GraphState) -> dict[str, Any]:
         with tracing.step(name) as span:
             start = time.perf_counter()
