@@ -16,6 +16,7 @@ from rag.service.ask import AskFn, TopicsFn
 from rag.service.ask import router as ask_router
 from rag.service.health import CheckFn, database_check, litellm_check
 from rag.service.health import router as health_router
+from rag.service.tracing import Tracing
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ def create_app(
         app.state.settings = settings or get_settings()
         app.version = app.state.settings.app_version  # OpenAPI is built lazily, after startup
         app.state.ask_slots = threading.BoundedSemaphore(app.state.settings.ask_max_concurrent)
-        app.state.ask_fn = ask_fn or _default_ask_fn(app.state.settings)
+        app.state.tracing = Tracing.disabled() if ask_fn else Tracing.from_settings(app.state.settings)
+        app.state.ask_fn = ask_fn or _default_ask_fn(app.state.settings, app.state.tracing)
         app.state.topics_fn = topics_fn or retrieval.visible_titles
         if health_checks is not None:
             app.state.health_checks = health_checks
@@ -52,6 +54,7 @@ def create_app(
         try:
             yield
         finally:
+            app.state.tracing.shutdown()  # send buffered spans (bounded by the export timeout)
             engine.dispose()
             logger.info("Core AI Service stopped")
 
@@ -72,12 +75,14 @@ def create_app(
     return app
 
 
-def _default_ask_fn(settings: Settings) -> AskFn:
+def _default_ask_fn(settings: Settings, tracing: Tracing) -> AskFn:
     """Compile the answer graph once; every request reuses it."""
     from rag.service.graph import Deps, ask, build_graph
 
-    graph = build_graph(Deps(settings=settings))
-    return lambda question, groups: ask(question, groups, graph=graph)
+    graph = build_graph(Deps(settings=settings, tracing=tracing))
+    return lambda question, groups, caller_id: ask(
+        question, groups, graph=graph, tracing=tracing, caller_id=caller_id
+    )
 
 
 app = create_app()

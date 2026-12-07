@@ -1,6 +1,8 @@
 """Retrieval against the live stack (Postgres + LiteLLM embeddings). Skipped when the stack is not running.
 
-Run from knowledge-assistant/ with the containers up: `.venv/bin/python -m pytest tests/integration -q`.
+Run from knowledge-assistant/ with the containers up: `.venv/bin/python -m pytest -m integration -q`.
+Marked `integration` (stage 07): the default `pytest` run leaves them out and touches no container; with
+`-m integration` they fail, not skip, when the stack is down, so a green run always means they ran.
 """
 
 from __future__ import annotations
@@ -17,15 +19,19 @@ from rag.service.retrieval import retrieve
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _stack_up() -> bool:
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(scope="module", autouse=True)
+def stack_up() -> None:
+    """Fail every test here, with one clear reason, when Postgres with loaded chunks is not reachable."""
     try:
         with get_engine().connect() as c:
-            return c.execute(text("SELECT count(*) FROM chunks")).scalar_one() > 0
-    except Exception:
-        return False
-
-
-pytestmark = pytest.mark.skipif(not _stack_up(), reason="Postgres with loaded chunks is not reachable")
+            n = c.execute(text("SELECT count(*) FROM chunks")).scalar_one()
+    except Exception as e:  # noqa: BLE001
+        pytest.fail(f"the stack is not reachable (start it with docker compose): {type(e).__name__}", False)
+    if n == 0:
+        pytest.fail("Postgres is up but holds no chunks: run the ingestion pipeline", False)
 
 
 @pytest.fixture(scope="module")

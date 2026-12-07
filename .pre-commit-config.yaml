@@ -1,0 +1,63 @@
+# Pre-commit hooks (core-ai-service stage 07). Install once per clone:
+#   knowledge-assistant/.venv/bin/pre-commit install
+# Run on everything:  knowledge-assistant/.venv/bin/pre-commit run --all-files
+#
+# Only the project's own files: the ICM workspace, the plans and the governance file (not the upstream
+# icm-architect skill files at the root). Never the verbatim source documents (data/raw/), and never the stage
+# outputs (signed records: whitespace "fixes" would change them after sign-off).
+files: ^(knowledge-assistant/|plans/|project_governance\.md$)
+exclude: ^knowledge-assistant/(data/raw/|pipelines/[^/]+/stages/[^/]+/output/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+
+  # Python tools from the project venv: the same versions as poetry.lock, and no second copy to download.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (lint, safe fixes)
+        entry: knowledge-assistant/.venv/bin/ruff check --fix --force-exclude
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: knowledge-assistant/.venv/bin/ruff format --force-exclude
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy (src)
+        entry: bash -c 'cd knowledge-assistant && .venv/bin/mypy'
+        language: system
+        files: ^knowledge-assistant/src/
+        types: [python]
+        pass_filenames: false
+      - id: pytest-offline
+        name: pytest (offline suite, coverage floor)
+        entry: bash -c 'cd knowledge-assistant && .venv/bin/python -m pytest -q --cov --no-header -p no:cacheprovider'
+        language: system
+        files: ^knowledge-assistant/(src|tests)/|^knowledge-assistant/pyproject\.toml$
+        pass_filenames: false
+
+  # Secrets: .env never enters git, and nothing that looks like a Langfuse key does either.
+  - repo: local
+    hooks:
+      - id: no-env-file
+        name: no .env files (secrets live only in .env, which is gitignored)
+        entry: ".env holds secrets and must not be committed; use .env.example for names"
+        language: fail
+        files: (^|/)\.env$
+      - id: no-langfuse-keys
+        name: no Langfuse keys
+        entry: (sk|pk)-lf-[0-9a-f]{8}-
+        language: pygrep
+        exclude: \.env\.example$

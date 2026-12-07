@@ -35,7 +35,7 @@ class FakeAsk:
         self.outcome = outcome if outcome is not None else result()
         self.calls: list[tuple[str, list[str]]] = []
 
-    def __call__(self, question: str, groups: list[str]) -> AskResult:
+    def __call__(self, question: str, groups: list[str], caller_id: str = "dev") -> AskResult:
         self.calls.append((question, groups))
         if isinstance(self.outcome, Exception):
             raise self.outcome
@@ -111,7 +111,7 @@ def test_busy_is_503_and_slots_are_released() -> None:
     gate = threading.Event()
 
     class Slow(FakeAsk):
-        def __call__(self, question: str, groups: list[str]) -> AskResult:
+        def __call__(self, question: str, groups: list[str], caller_id: str = "dev") -> AskResult:
             gate.wait(5)
             return result()
 

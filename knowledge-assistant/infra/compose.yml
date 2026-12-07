@@ -96,6 +96,8 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}   # the release on every trace (stage 06); check_traces.py sets it
     image: knowledge-assistant-api:local
     depends_on:
       postgres:
@@ -112,6 +114,12 @@ services:
       POSTGRES_PORT: "5432"
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set in .env}
       LITELLM_BASE_URL: http://litellm:4000
+      # Tracing (stage 06, D31): off unless both keys and the salt are set in .env
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      TRACE_SALT: ${TRACE_SALT:-}
+      TRACE_RESTRICTED_CONTENT: ${TRACE_RESTRICTED_CONTENT:-false}
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:

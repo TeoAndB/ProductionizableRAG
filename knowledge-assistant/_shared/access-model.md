@@ -29,3 +29,22 @@ filtered in SQL with the caller's groups **before** anything reaches the LLM (D1
 |---|---|---|
 | local dev | HTTP header | `X-User-Groups: trading-desk,compliance` (comma-separated) |
 | production | Entra ID token | `groups` claim, mapped to these names by the infrastructure engineer |
+
+## What leaves the laptop (tracing, D31)
+
+Traces of `/ask` go to Langfuse Cloud EU (core-ai-service stage 06). A chunk counts as **restricted** when its
+`access_groups` are anything other than exactly `[all-employees]` (an empty list counts as restricted).
+`src/rag/service/tracing.py` masks before anything reaches the SDK:
+
+- restricted chunk text becomes `[restricted: <title>, p.<n>]`, prompts included;
+- a model reply whose prompt held restricted text, and a `documents` answer written from restricted chunks,
+  become `[restricted answer: <titles>]`;
+- the caller is stored as a salted hash (`TRACE_SALT`), never the login name; groups are trace tags.
+
+Questions, public chunks and general-knowledge answers are sent as they are. `TRACE_RESTRICTED_CONTENT=true`
+turns masking off, for synthetic data only. LiteLLM's own Langfuse callback stays off (it cannot mask).
+
+The eval runner (`_tools/run_evals.py`, core-ai-service stage 08) uploads datasets and experiment results through its own
+masked client (`src/rag/eval/masking.py`): any string holding restricted chunk text, a `must_not_contain` phrase,
+or the expected answer or evidence of a restricted document becomes `[restricted]`, and answers written from restricted
+documents become `[restricted answer: <titles>]`. Its judge calls go to LiteLLM untraced.

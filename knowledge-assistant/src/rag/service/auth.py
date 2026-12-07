@@ -31,3 +31,11 @@ def get_caller_groups(
     if session_groups is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "login required")
     return normalize_groups(session_groups)
+
+
+def get_caller_id(request: Request) -> str:
+    """Who is asking, for counting users in traces (stored only as a salted hash, stage 06).
+
+    The hosting login (deployment stage 01) puts the login name on `request.state.user_name`; in dev
+    there is no login, so every caller is "dev"."""
+    return str(getattr(request.state, "user_name", None) or "dev")

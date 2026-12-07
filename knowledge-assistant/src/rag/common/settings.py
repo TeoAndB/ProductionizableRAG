@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
@@ -53,6 +54,15 @@ class Settings(BaseSettings):
     # /ask (core-ai-service stage 05): graphs running at once; the GPU serves one model call at a time anyway
     ask_max_concurrent: int = 2
     ask_queue_timeout_s: float = 30.0  # waiting longer than this -> 503 busy
+
+    # Tracing (core-ai-service stage 06, D31): Langfuse Cloud EU. Off unless both keys and the salt are set.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    langfuse_host: str = "https://cloud.langfuse.com"
+    langfuse_timeout_s: int = 2  # per export attempt; exports run in a background thread
+    trace_salt: SecretStr = SecretStr("")  # HMAC key for user ids in traces (never the login name itself)
+    trace_restricted_content: bool = False  # true only for debugging with synthetic data: turns masking off
+    git_sha: str = "unknown"  # the release on every trace; a Docker build argument
 
     @property
     def database_url(self) -> str:
