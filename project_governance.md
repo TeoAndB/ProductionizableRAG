@@ -16,6 +16,7 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-07 | Push `core-ai-service-tracing-and-evals`, open the PR and merge it to `main`. | PR to `main` (merge commit, branch rule); core-ai-service plan complete on `main` |
 | 2026-12-07 | Approve core-ai-service stage 08 (milestone M3): thresholds confirmed, held-out questions reviewed, judge spot-checked. | Section 13, stage 08 `check.md`, `eval/held_out.yaml` status |
 | 2026-12-07 | Stage 08 leak: delete the 28 unmasked Langfuse dataset items, then re-run the evals. | Section 9 (risk row), section 14; done: 28 items deleted through the API, runner fixed (`rag.eval.masking.dataset_item`) |
 | 2026-12-07 | Approve core-ai-service stage 07. | Section 13, stage 07 `check.md` |
@@ -381,7 +382,7 @@ answerable questions (0.86); misses skat-06 and skat-07 (exact-word questions, w
 
 ## 13. Implementation record: core-ai-service (one row per signed stage)
 
-Branch `core-ai-service` (from `main` after the ingestion merge) for stages 01-05, merged to `main` in PR #1 (`b325cb1`); stages 06-08 run on branch `core-ai-service-tracing-and-evals` (from `main`, instruction of 2026-12-06). Each row is added after the tech lead's sign-off
+Branch `core-ai-service` (from `main` after the ingestion merge) for stages 01-05, merged to `main` in PR #1 (`b325cb1`); stages 06-08 ran on branch `core-ai-service-tracing-and-evals` (from `main`, instruction of 2026-12-06), merged to `main` by PR on 2026-12-07. Each row is added after the tech lead's sign-off
 (D26). Details per stage: `knowledge-assistant/pipelines/core-ai-service/stages/NN_*/output/report.md`.
 
 | Stage | Verdict | Signed | Commit | What it delivered |
