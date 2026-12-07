@@ -56,8 +56,9 @@ addopts = ["-m", "not integration", "--strict-markers"]
 markers = ["integration: needs the running stack (Postgres with loaded chunks, LiteLLM); run with -m integration"]
 
 [tool.coverage.run]
-# The service and the shared code. Ingestion (CLI, loader) needs the database; its stage checks cover it.
-source = ["rag.service", "rag.common"]
+# The service, the shared code and the eval library (stage 08). Ingestion (CLI, loader) needs the
+# database; its stage checks cover it.
+source = ["rag.service", "rag.common", "rag.eval"]
 branch = true
 
 [tool.coverage.report]

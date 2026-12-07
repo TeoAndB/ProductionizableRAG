@@ -17,7 +17,7 @@ orchestrates the build.
 | [05_api-swagger](stages/05_api-swagger/CONTEXT.md) | `/ask`, `/topics`, schemas, Swagger examples; then deployment `01_secure-hosting` (D29) | script `_tools/check_ask.py` |
 | [06_tracing](stages/06_tracing/CONTEXT.md) | Langfuse trace per `/ask`, a span per step, masked at the source (D31) | script `_tools/check_traces.py` (live traces, masking, outage drill) |
 | [07_tests-ci](stages/07_tests-ci/CONTEXT.md) | pytest suite with a coverage floor, ruff, mypy, pre-commit (GitHub Actions moved to deployment `04_ci`, D30, 2026-12-07) | script `_tools/check_tests.py` |
-| 08_evals | Langfuse experiment on the golden set | script + **person** signs thresholds |
+| [08_evals](stages/08_evals/CONTEXT.md) | golden and held-out sets through the live `/ask`, scored, as a masked Langfuse experiment (milestone M3) | script `_tools/run_evals.py` + **person** confirms thresholds, reviews held-out, spot-checks the judge |
 
 A stage's contract (`stages/NN_*/CONTEXT.md`) is written when the stage starts, from the plan's stage section. Paths
 are relative to the workspace root (`knowledge-assistant/`), where every command runs.
