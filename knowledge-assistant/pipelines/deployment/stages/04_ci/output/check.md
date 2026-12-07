@@ -1,6 +1,6 @@
 provisional: awaiting human review
 
-# 04_ci - check (2026-12-07 16:41 UTC)
+# 04_ci - check (2026-12-07 16:51 UTC)
 
 Command: `.venv/bin/python _tools/check_ci.py` (the workflow's rules, then its 4 jobs run locally).
 
@@ -17,17 +17,17 @@ Command: `.venv/bin/python _tools/check_ci.py` (the workflow's rules, then its 4
 | no secrets used | ok |  |
 | checkout never keeps the token | ok | 4 checkouts |
 | dependabot: github-actions and pip | ok | docker, github-actions, pip |
-| clean copy has no .env and no .venv | ok | /tmp/ka-ci-j1l48oy4 |
+| clean copy has no .env and no .venv | ok | /tmp/ka-ci-nnmotnnw |
 | lint: ruff is the poetry.lock version | ok | ruff 0.17.6 / lock 0.17.6 |
-| lint: ruff check + format --check | ok | All checks passed! / 66 files already formatted |
+| lint: ruff check + format --check | ok | All checks passed! / 68 files already formatted |
 | lint: shellcheck host.sh | ok | clean |
-| lint: links.py (signed core contracts skipped, as in CI) | ok | 48 files, 86 links and inputs checked, 0 broken |
-| test: offline pytest, coverage floor | ok | 141 passed, 7 deselected in 18.90s / TOTAL 1369 125 236 17 90% |
+| lint: links.py (signed core contracts skipped, as in CI) | ok | 51 files, 86 links and inputs checked, 0 broken |
+| test: offline pytest, coverage floor | ok | 141 passed, 7 deselected in 18.73s / TOTAL 1370 125 236 17 90% |
 | test: mypy | ok | Success: no issues found in 31 source files |
-| secrets: gitleaks, whole git history | ok | [90m4:41PM[0m [32mINF[0m [1mno leaks found[0m |
-| secrets: gitleaks, files about to be committed | ok | [90m4:41PM[0m [32mINF[0m [1mno leaks found[0m |
+| secrets: gitleaks, whole git history | ok | [90m4:51PM[0m [32mINF[0m [1mno leaks found[0m |
+| secrets: gitleaks, files about to be committed | ok | [90m4:51PM[0m [32mINF[0m [1mno leaks found[0m |
 | image: compose config (dev; gpu + hosted) with a dummy env | ok | clean / clean |
-| image: docker build of the api | ok | sha256:b050a2d6db206ab58dd919e5c6e3755ac35eed2f9a4475094cc7cedbad458014 |
+| image: docker build of the api | ok | sha256:a58867eab5c17588a50175cc98eaeab98dd46ec8e119eab26077e119579d2d6a |
 
 Still for a person (the tech lead), on GitHub:
 - push `secure-hosting` and open a pull request to `main`: 4 green checks

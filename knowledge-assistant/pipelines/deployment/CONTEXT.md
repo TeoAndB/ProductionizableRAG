@@ -24,4 +24,7 @@ workspace root (`knowledge-assistant/`), where every command runs.
 records it in `../project_governance.md` and the stage commit is marked signed off. Person checks done by an agent
 while the tech lead is away say `provisional: awaiting human review` (D13).
 
+Status (2026-12-07): 01-05 built and checked while the tech lead was away, none signed yet; start with
+[RUN_SUMMARY.md](RUN_SUMMARY.md).
+
 The agent never pushes. Stages 04 and 05 need GitHub: **the tech lead pushes** and opens the pull requests.

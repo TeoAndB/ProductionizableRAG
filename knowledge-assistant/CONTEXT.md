@@ -6,7 +6,7 @@ Three pipelines share one factory and one Poetry project. They run in order:
 |---|---|---|---|
 | 1 | [ingestion](pipelines/ingestion/CONTEXT.md) | running stores, schema, labelled docs, chunks, vectors in Postgres, golden set | complete 2026-12-06: all 6 checks pass (03 and 06 signed by the tech lead) |
 | 2 | [core-ai-service](pipelines/core-ai-service/CONTEXT.md) | FastAPI `/ask` with cited, access-filtered answers, tracing, evals | complete 2026-12-07: 01-08 signed by the tech lead (milestone M3) |
-| 3 | [deployment](pipelines/deployment/CONTEXT.md) | secure single-user hosting on the laptop (login, hardening, Tailscale, `host.sh`, D29), CI on GitHub and a pull-based deployer (D30); later operations and more users | in progress (plan: `../plans/secure_hosting_icm_plan.md`) |
+| 3 | [deployment](pipelines/deployment/CONTEXT.md) | secure single-user hosting on the laptop (login, hardening, Tailscale, `host.sh`, D29), CI on GitHub and a pull-based deployer (D30); later operations and more users | 01-05 built and checked 2026-12-07, awaiting the tech lead's sign-off (`pipelines/deployment/RUN_SUMMARY.md`) |
 
 Ingestion stage 01 brings up the infrastructure (PostgreSQL + pgvector, Ollama, LiteLLM proxy) that the
 core service reuses.

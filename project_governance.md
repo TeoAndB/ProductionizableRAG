@@ -441,6 +441,7 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-07: Secure hosting plan accepted and built while the tech lead was away: deployment stages 01-05 on `secure-hosting` (6 commits, not pushed; draft kept as tag `secure-hosting-draft`). All script checks pass (02 `pass`; 01, 03, 04, 05 `provisional: awaiting human review`); none signed yet. CI workflow (`.github/workflows/ci.yml`) and the pull-based deployer (`./host.sh deploy`) built; D29 and D30 still proposed. Summary: `knowledge-assistant/pipelines/deployment/RUN_SUMMARY.md`.
 - 2026-12-07: `secure-hosting` rebased onto `main` after PR #2 and `langfuse-dashboard` moved to `main`; D30 row restored on the hosting branch (move accepted, rest proposed).
 - 2026-12-07: Core-ai-service stage 08 (evals, milestone M3) signed off; section 13 row and stage decisions added; the core-ai-service plan is complete (stages 01-08).
 - 2026-12-07: Stage 08 eval run leaked 28 Langfuse dataset items unmasked (synthetic data); items deleted, runner fixed and re-run; risk row added to section 9.

@@ -1,13 +1,13 @@
 provisional: awaiting human review
 
-# 03_tailnet-access - check (2026-12-07 16:35 UTC)
+# 03_tailnet-access - check (2026-12-07 16:50 UTC)
 
 Command: `.venv/bin/python _tools/check_hosting.py` (stages: login, hardening, access).
 
 | Check | Result | Detail |
 |---|---|---|
 | ruff check | ok | All checks passed! |
-| login and hosted-mode tests | ok | 38 passed in 5.97s |
+| login and hosted-mode tests | ok | 38 passed in 6.08s |
 | api image rebuilt | ok |  Image knowledge-assistant-api:local Built |
 | api restarted in hosted mode and live | ok |  Container knowledge-assistant-api-1 Started |
 | no session: / redirects to /login | ok | 303 /login |
@@ -36,7 +36,7 @@ Command: `.venv/bin/python _tools/check_hosting.py` (stages: login, hardening, a
 | the api still answers as rag_reader (/topics for admin = 6) | ok | 6 |
 | shellcheck host.sh | ok | clean |
 | host.sh prints its usage | ok |  |
-| hosting tool tests | ok | 7 passed in 0.62s |
+| hosting tool tests | ok | 7 passed in 0.61s |
 | firewall: deny incoming, only 443/tcp on tailscale0 | ok | 443/tcp on tailscale0 ALLOW IN Anywhere # knowledge-assistant: tailscale serve / 443/tcp (v6) on tailscale0 ALLOW IN Anywhere (v6) # knowledge-assistant: tailscale serve |
 | Tailscale installed | ok | 1.106.4 |
 | Tailscale signed in, link open | pending | NeedsLogin: the tech lead runs ./host.sh up and signs in |
