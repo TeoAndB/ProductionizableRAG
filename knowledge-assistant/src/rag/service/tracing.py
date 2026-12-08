@@ -15,6 +15,11 @@ Langfuse callback stays off: it would send prompts without this masking.
 
 Tracing never breaks or slows `/ask`: without keys and salt it is a no-op; spans are exported by a background
 thread with a short timeout; every SDK call here is guarded, and a failure is logged, never raised.
+
+For the dashboard (observability stage 03, `_shared/dashboard.md`), each trace also ends with one event
+`answer.<outcome>`: the answer source (`documents`, `general_knowledge`, `refused`) or, at level ERROR, why
+the request failed with a 503 (`busy`, `models_unavailable`, `kb_unavailable`, `error`). A failed citation
+check marks its `validate_citations` span WARNING. Events and levels carry no content.
 """
 
 from __future__ import annotations
@@ -28,13 +33,25 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
-from rag.common.llm import ChatResult
+from sqlalchemy.exc import OperationalError
+
+from rag.common.llm import ChatResult, LLMUnavailableError
 from rag.common.settings import Settings
 from rag.service.retrieval import RetrievedChunk, is_restricted
 
 logger = logging.getLogger(__name__)
 
 WITHHELD = "[excerpts withheld]"
+ANSWER_EVENT = "answer."  # + outcome; the dashboard groups these events by name
+
+
+def error_outcome(e: BaseException) -> str:
+    """The `answer.<outcome>` of a request that raised (each becomes a 503 in the API, see `ask.py`)."""
+    if isinstance(e, LLMUnavailableError):
+        return "models_unavailable"
+    if isinstance(e, OperationalError):
+        return "kb_unavailable"
+    return "error"
 
 
 def chunk_marker(c: RetrievedChunk) -> str:
@@ -128,6 +145,22 @@ def _update(obs: Any, **kw: Any) -> None:
         logger.warning("tracing: update failed: %s", e)
 
 
+def _event(parent: Any, outcome: str, level: str = "DEFAULT") -> None:
+    if parent is None:
+        return
+    try:
+        parent.create_event(name=ANSWER_EVENT + outcome, level=level)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("tracing: event failed: %s", e)
+
+
+def _tag(tags: list[str]) -> None:
+    from langfuse import propagate_attributes
+
+    with _guarded(lambda: propagate_attributes(tags=tags), "tags"):
+        pass
+
+
 def _hits(chunks: Sequence[RetrievedChunk]) -> list[dict[str, Any]]:
     return [
         {
@@ -180,12 +213,16 @@ class RequestTrace:
                 "retrieval_attempts": result.retrieval_attempts,
             },
         )
-        from langfuse import propagate_attributes
+        _tag([*self._groups, f"source:{result.answer_source}"])
+        _event(self._root, result.answer_source)
 
-        with _guarded(
-            lambda: propagate_attributes(tags=[*self._groups, f"source:{result.answer_source}"]), "tags"
-        ):
-            pass
+    def fail(self, outcome: str) -> None:
+        """The request ended in a 503: mark the trace ERROR and say why (no content)."""
+        if self._root is None:
+            return
+        _update(self._root, output={"error": outcome}, level="ERROR", status_message=outcome)
+        _tag([*self._groups, f"error:{outcome}"])
+        _event(self._root, outcome, "ERROR")
 
 
 class StepTrace:
@@ -203,7 +240,13 @@ class StepTrace:
         if self._span is None:
             return
         inp, out = _summary(self._name, state, update, scope)
-        _update(self._span, input=inp, output=out)
+        if self._name == "validate_citations" and update.get("citation_error"):
+            # The error text is written by the code (marker numbers only), never document content.
+            _update(
+                self._span, input=inp, output=out, level="WARNING", status_message="citation check failed"
+            )
+        else:
+            _update(self._span, input=inp, output=out)
 
 
 def _summary(name: str, state: dict[str, Any], update: dict[str, Any], scope: _Scope) -> tuple[Any, Any]:
@@ -333,9 +376,21 @@ class Tracing:
                     "trace attributes",
                 ),
             ):
-                yield RequestTrace(root, scope, groups)
+                trace = RequestTrace(root, scope, groups)
+                try:
+                    yield trace
+                except Exception as e:
+                    trace.fail(error_outcome(e))
+                    raise
         finally:
             _scope.reset(token)
+
+    def rejected(self, question: str, groups: list[str], caller_id: str, outcome: str = "busy") -> None:
+        """A question turned away before the graph ran (no free answer slot): a trace with just the error."""
+        if self._client is None:
+            return
+        with self.request(question, groups, caller_id) as trace:
+            trace.fail(outcome)
 
     @contextmanager
     def step(self, name: str) -> Iterator[StepTrace]:

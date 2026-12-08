@@ -14,7 +14,8 @@ core-ai-service is complete (01-08 signed, milestone M3); deployment (hosting an
 | [pipelines/ingestion/](pipelines/ingestion/CONTEXT.md) | run this first: infra, schema, inventory, chunks, load, golden set (complete) |
 | [pipelines/core-ai-service/](pipelines/core-ai-service/CONTEXT.md) | the `/ask` service: scaffold, models, retrieval, graph, API, tracing, CI, evals |
 | [pipelines/deployment/](pipelines/deployment/CONTEXT.md) | hosting and CI/CD: login, hardening, Tailscale link, GitHub Actions, the laptop deployer |
-| `_shared/` | factory: stack, schema, models, access model, chunking, standards, Azure mapping |
+| [pipelines/observability/](pipelines/observability/CONTEXT.md) | the Langfuse dashboard "Assistant operations" (stage 03; tracing is core stage 06) |
+| `_shared/` | factory: stack, schema, models, access model, chunking, standards, Azure mapping, dashboard |
 | `_templates/` | blank starters (stage report) |
 | `_tools/` | `links.py` and the stage check scripts |
 | `data/raw/` | verbatim source docs, never edited; `data/manifest.yaml` labels them |
@@ -27,7 +28,7 @@ core-ai-service is complete (01-08 signed, milestone M3); deployment (hosting an
 
 | If | Go to | Then stop at |
 |---|---|---|
-| continuing the build | [deployment](pipelines/deployment/CONTEXT.md) (plan `../plans/secure_hosting_icm_plan.md`): first stage without a signed pass | the stage's check |
+| continuing the build | [deployment](pipelines/deployment/CONTEXT.md) (plan `../plans/secure_hosting_icm_plan.md`) or, on branch `langfuse-dashboard`, [observability](pipelines/observability/CONTEXT.md) (plan `../plans/langfuse_dashboard_icm_plan.md`): first stage without a signed pass | the stage's check |
 | a stage's script check passes | show the result to the tech lead and **wait for sign-off** | the sign-off |
 | the tech lead signs a stage off | record it in [../project_governance.md](../project_governance.md), commit, then next stage | the commit |
 | a `check.md` says `fail` or `BLOCKED.md` exists | that stage; fix, re-run the check | the stage's check |
