@@ -5,7 +5,7 @@ project governance is shown through agentic coding with ICM (Interpretable Conte
 
 - Owner: Technical Lead / AI-ML Engineer
 - Last updated: 2026-12-08
-- Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md) · [Deployment options](plans/deployment_options.md) · [Secure hosting plan](plans/secure_hosting_icm_plan.md)
+- Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md) · [Deployment options](plans/deployment_options.md) · [Secure hosting plan](plans/secure_hosting_icm_plan.md) · [Langfuse dashboard plan](plans/langfuse_dashboard_icm_plan.md)
 
 ---
 
@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-08 | Approve observability stage 03 (the dashboard) and commit it. | Section 16 row; stage commit `stage(observability/03)` on `langfuse-dashboard`; the plan is complete on its branch |
+| 2026-12-08 | Start implementing the Langfuse dashboard plan (`plans/langfuse_dashboard_icm_plan.md`). | Branch `langfuse-dashboard` fast-forwarded to `main` (`4ba6477`); new pipeline `observability` (01-02 were built in core 06 per D31, so only `03_dashboard`): answer-outcome events and levels in `tracing.py`, spec `_shared/dashboard.md`, builder `_tools/dashboard.py` (Langfuse dashboards API), check `_tools/check_dashboard.py` (a temporary container beside the hosted one). Awaiting sign-off |
 | 2026-12-08 | Approve deployment stages 03 and 04; create the `main` ruleset (or leave it); "enough CI/CD for now". No two-factor sign-in on Tailscale for now. | Section 15 rows; D29 accepted (with the two open items), D30's CI part accepted; ruleset `main protection` created (id 29044353); stage 05 waits |
 | 2026-12-08 | Sign off deployment stage 02_hardening. | Section 15 row; stage 02 report `signed` |
 | 2026-12-08 | Push `secure-hosting` and open the PR to `main` (the agent pushes this time; not merged). | PR to `main`; CI (stage 04) runs on it; sign-offs from now on are separate `signoff(deployment/NN)` commits, so the pushed history is never rewritten |
@@ -445,6 +447,8 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-08: Observability stage 03_dashboard signed off (section 16 added); committed on `langfuse-dashboard`. The Langfuse dashboard plan is finished on its branch; next: PR to `main`.
+- 2026-12-08: Observability stage 03_dashboard built on `langfuse-dashboard`: the dashboard "Assistant operations" (12 widgets) created in Langfuse Cloud EU through its dashboards API; each trace now ends with an `answer.<outcome>` event (503s and failed citation checks get ERROR/WARNING levels, busy rejections are traced). Awaiting the tech lead's sign-off.
 - 2026-12-08: Deployment stages 03 and 04 signed off (section 15); D29 accepted, D30's CI part accepted; ruleset `main protection` active on `main`. Stage 05 (the deployer) waits.
 - 2026-12-08: Deployment stage 02_hardening signed off (section 15).
 - 2026-12-08: First CI run on PR #3 failed at checkout: `.claude/skills/icm-architect` was a submodule link with no `.gitmodules` entry (since the first commit). Link removed from git and the folder ignored; `check_ci.py` now checks submodules.
@@ -503,3 +507,13 @@ history is not rewritten. Details per stage: `knowledge-assistant/pipelines/depl
 | 02_hardening | pass: 11/11 script checks, attempt 2 (attempt 1: a bug in the check script) | Teodora Andreea, 2026-12-08 | `f2c8e5f` | `infra/compose.hosted.yml`: the `api` runs as uid 10001 with a read-only root, a 16 MB `noexec` `/tmp`, all capabilities dropped, `no-new-privileges` (on every service), at most 128 processes, no host folders, no Docker socket. `infra/db/hosted_reader.sql`: idempotent role `rag_reader` with SELECT on `documents` and `chunks` only, read-only transactions, no create, no superuser/createrole/createdb/bypassrls; applied by `_tools/hosting.py apply-reader` with the password on stdin. Live: `touch /app/x` exit 1, a file copied to `/tmp` exit 126; the reader is refused update, delete, create, insert, truncate, drop and `COPY TO PROGRAM`, while the owner is allowed the same harmless probes; every port on 127.0.0.1. Check: `_tools/check_hosting.py --stage hardening`. |
 | 03_tailnet-access | pass: 34/34 script checks (re-run 2026-12-08 with Tailscale signed in) + the tech lead's phone sign-in | Teodora Andreea, 2026-12-08 | `5957e43`, fix `fa92a67` | `host.sh` (`up`, `down`, `status`, `users [--reset NAME]`, `policy`, later `deploy`); `ufw` deny incoming with only 443/tcp on `tailscale0`; Tailscale 1.106.4 signed in; `tailscale serve` HTTPS 443 -> `127.0.0.1:8000` only, Funnel off; the link `https://<laptop>.tailb29697.ts.net` opened on the tech lead's phone (an Android device joined the tailnet; a `trading` sign-in is in the api log). Passwords are written to a mode-600 file, never printed. Fix after the first real run: `up` hid the "enable HTTPS" link from `tailscale serve` and built without the commit id. **Open, by the tech lead's choice:** the Tailscale access rule (`./host.sh policy`) is not pasted, so the tailnet allows all ports and the host firewall alone limits it to 443; no two-factor sign-in on the Tailscale account. Check: `_tools/check_hosting.py`. |
 | 04_ci | pass: 23/23 script checks (attempt 4) + 4 green checks on GitHub (PR #3) + ruleset | Teodora Andreea, 2026-12-08 | `3ca231d`, fix `4f3ca12` | `.github/workflows/ci.yml` on PRs to `main` and pushes to `main`: `lint` (ruff at the lock version, shellcheck, links), `test` (offline pytest, 85 % floor, mypy), `secrets` (gitleaks, whole history), `image` (compose config, docker build). GitHub-hosted `ubuntu-24.04`, `contents: read`, no secrets, actions pinned by SHA and images by digest, no persisted token; Dependabot weekly. The local check also catches 7/7 unsafe workflow edits. First GitHub run failed at checkout: `.claude/skills/icm-architect` was a submodule link without `.gitmodules` since the first commit; removed from git and ignored, and the check now covers submodules. On GitHub: lint 8 s, secrets 8-18 s, image 32-36 s, test 1 min 8 s. Ruleset `main protection` (active): PR required (0 approvals, one developer), the 4 checks required, no force-push, no deletion. Check: `_tools/check_ci.py`. |
+
+## 16. Implementation record: observability (one row per signed stage)
+
+Branch `langfuse-dashboard` (from `main` at `4ba6477`), plan `plans/langfuse_dashboard_icm_plan.md`. Stages 01-02 of
+the plan were built in core-ai-service `06_tracing` (D31, section 13). Details:
+`knowledge-assistant/pipelines/observability/stages/03_dashboard/output/report.md`.
+
+| Stage | Verdict | Signed | Commit | What it delivered |
+|---|---|---|---|---|
+| 03_dashboard | pass: 24/24 script checks, attempt 1 + the tech lead reviewed the dashboard on the laptop | Teodora Andreea, 2026-12-08 | `stage(observability/03)` | Langfuse Cloud EU dashboard "Assistant operations", 12 widgets (questions, p95 latency, fallbacks, 503s, questions per environment, answer outcomes, latency over time and per step, answering model, problems, tokens, eval scores per release), built by `_tools/dashboard.py` through Langfuse's dashboards API (`unstable`, idempotent); spec `_shared/dashboard.md`. Each trace now ends with an `answer.<outcome>` event (no content); 503s mark the trace ERROR and busy rejections are traced; a failed citation check marks its span WARNING. Live: 7 questions sent, 7 counted, outcomes exact (documents 3, general 2, refused 1, busy 1), request p50 3.7 s / p95 13.8 s; the check ran a temporary container beside the hosted `api`, which was not restarted. 149 tests pass (7 new). Check: `_tools/check_dashboard.py`. Saved views: set up by hand from the spec. |

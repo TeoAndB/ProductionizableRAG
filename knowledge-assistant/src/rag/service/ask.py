@@ -80,6 +80,7 @@ def ask_question(
     general-knowledge answer (D27). Runs in a worker thread; the graph makes 3-5 model calls."""
     state = request.app.state
     if not state.ask_slots.acquire(timeout=state.settings.ask_queue_timeout_s):
+        state.tracing.rejected(body.question, groups, caller_id, "busy")  # counted on the dashboard
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "busy: too many questions, try again")
     try:
         result: AskResult = state.ask_fn(body.question, groups, caller_id)

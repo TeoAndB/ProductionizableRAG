@@ -115,7 +115,9 @@ def test_busy_is_503_and_slots_are_released() -> None:
             gate.wait(5)
             return result()
 
+    rejected: list[tuple[str, list[str], str, str]] = []
     with client(Slow(), ask_max_concurrent=1, ask_queue_timeout_s=0.2) as c:
+        c.app.state.tracing.rejected = lambda *a: rejected.append(a)  # observability stage 03
         worker = threading.Thread(target=lambda: c.post("/api/v1/ask", json={"question": "first"}))
         worker.start()
         while c.app.state.ask_slots._value != 0:  # wait until the first request holds the only slot
@@ -126,6 +128,7 @@ def test_busy_is_503_and_slots_are_released() -> None:
         after = c.post("/api/v1/ask", json={"question": "third"})
     assert busy.status_code == 503 and "busy" in busy.json()["detail"]
     assert after.status_code == 200  # the slot was released
+    assert rejected == [("second", ["all-employees"], "dev", "busy")]  # the 503 shows on the dashboard
 
 
 def test_slot_released_after_an_error() -> None:
