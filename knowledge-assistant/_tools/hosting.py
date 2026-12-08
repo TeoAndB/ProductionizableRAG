@@ -34,12 +34,16 @@ ACCOUNTS = {  # tech lead's instruction of 2026-12-06: one login per group, plus
     "compliance": ["all-employees", "compliance"],
     "admin": ["all-employees", "trading-desk", "investment-committee", "compliance"],
 }
-ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to type on a phone
+# Tech lead's instruction (2026-12-08): 4 lowercase letters per login, quick to type on a phone. No i/l/o
+# (they look like 1/0). 23^4 = 279,841 passwords (~18 bits): OK only because the login page is reachable
+# from the tech lead's tailnet alone (D29) and 5 wrong tries lock an account for 15 min (~20 guesses an hour).
+ALPHABET = "abcdefghjkmnpqrstuvwxyz"
+PASSWORD_LENGTH = 4
 
 
-def new_password(groups_of_4: int = 4) -> str:
-    """e.g. 'k7mq-2xpt-9fha-w3ze': 16 random characters from 31 = about 79 bits."""
-    return "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(groups_of_4))
+def new_password(length: int = PASSWORD_LENGTH) -> str:
+    """e.g. 'kmqx': `length` random letters from ALPHABET."""
+    return "".join(secrets.choice(ALPHABET) for _ in range(length))
 
 
 def read_env() -> list[str]:
@@ -113,7 +117,7 @@ def users(reset: str | None, to_file: str | None) -> None:
     names = [reset] if reset else list(ACCOUNTS)
     shown: list[tuple[str, str, list[str]]] = []
     for name in names:
-        password = new_password(5 if name == "admin" else 4)
+        password = new_password()
         current[name] = {"groups": ACCOUNTS[name], "hash": hash_password(password)}
         shown.append((name, password, ACCOUNTS[name]))
     put("HOSTED_USERS", json.dumps(current, separators=(",", ":")))

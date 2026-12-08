@@ -55,6 +55,7 @@ def test_users_writes_hashes_to_env_and_passwords_only_to_the_file(
     assert sorted(passwords) == sorted(hosting.ACCOUNTS)
     accounts = load_accounts(hosting.get("HOSTED_USERS") or "")
     for name, password in passwords.items():
+        assert len(password) == hosting.PASSWORD_LENGTH and set(password) <= set(hosting.ALPHABET)
         assert verify_password(password, accounts[name].password_hash)
         assert accounts[name].groups == hosting.ACCOUNTS[name]
         assert password not in env.read_text()  # .env holds hashes only
