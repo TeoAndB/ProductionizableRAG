@@ -174,6 +174,13 @@ def test_only_listed_assets_are_served() -> None:
         assert c.get("/static/chat.js").status_code == 200
 
 
+def test_login_page_shows_the_release_without_a_session() -> None:
+    with make(git_sha="abc1234") as c:
+        assert 'id="version"' in c.get("/login").text
+        assert "/api/v1/health/live" in c.get("/static/login.js").text
+        assert c.get("/api/v1/health/live").json()["release"] == "abc1234"  # public, like the probe itself
+
+
 def test_hosted_mode_refuses_to_start_without_accounts_or_secret() -> None:
     with pytest.raises(RuntimeError), make(hosted_users=""):
         pass
