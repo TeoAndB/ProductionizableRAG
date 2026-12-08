@@ -13,7 +13,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # A major version can change behaviour; it is a deliberate change, not a weekly bump.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /knowledge-assistant
     schedule:
       interval: weekly
+    ignore:
+      # The project supports Python 3.12 only (pyproject.toml: >=3.12,<3.13). Only 3.12 patch and digest
+      # updates are proposed; a new Python version is a deliberate change (PR #4 broke the image, 2026-12-08).
+      - dependency-name: "python"
+        versions: [">=3.13"]

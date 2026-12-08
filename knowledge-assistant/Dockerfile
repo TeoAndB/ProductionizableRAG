@@ -4,7 +4,7 @@
 # copies only that venv and the source, and runs as a non-root user.
 
 # ---- builder ----
-FROM python:3.15-slim AS builder
+FROM python:3.12-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -21,7 +21,7 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root
 
 # ---- final ----
-FROM python:3.15-slim AS final
+FROM python:3.12-slim AS final
 
 # The git commit this image was built from: the `release` on every Langfuse trace (stage 06)
 ARG GIT_SHA=unknown

@@ -1,7 +1,7 @@
 ---
 stage: deployment/03_tailnet-access
-status: checked
-check: "provisional: awaiting human review"
+status: signed
+check: pass
 date: 2026-12-07
 ---
 # 03_tailnet-access - report

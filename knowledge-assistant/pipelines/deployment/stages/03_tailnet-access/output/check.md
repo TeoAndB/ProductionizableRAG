@@ -1,13 +1,13 @@
-provisional: awaiting human review
+pass
 
-# 03_tailnet-access - check (2026-12-07 16:50 UTC)
+# 03_tailnet-access - check (2026-12-08 18:57 UTC)
 
 Command: `.venv/bin/python _tools/check_hosting.py` (stages: login, hardening, access).
 
 | Check | Result | Detail |
 |---|---|---|
 | ruff check | ok | All checks passed! |
-| login and hosted-mode tests | ok | 38 passed in 6.08s |
+| login and hosted-mode tests | ok | 38 passed in 6.04s |
 | api image rebuilt | ok |  Image knowledge-assistant-api:local Built |
 | api restarted in hosted mode and live | ok |  Container knowledge-assistant-api-1 Started |
 | no session: / redirects to /login | ok | 303 /login |
@@ -36,13 +36,12 @@ Command: `.venv/bin/python _tools/check_hosting.py` (stages: login, hardening, a
 | the api still answers as rag_reader (/topics for admin = 6) | ok | 6 |
 | shellcheck host.sh | ok | clean |
 | host.sh prints its usage | ok |  |
-| hosting tool tests | ok | 7 passed in 0.61s |
+| hosting tool tests | ok | 7 passed in 0.64s |
 | firewall: deny incoming, only 443/tcp on tailscale0 | ok | 443/tcp on tailscale0 ALLOW IN Anywhere # knowledge-assistant: tailscale serve / 443/tcp (v6) on tailscale0 ALLOW IN Anywhere (v6) # knowledge-assistant: tailscale serve |
 | Tailscale installed | ok | 1.106.4 |
-| Tailscale signed in, link open | pending | NeedsLogin: the tech lead runs ./host.sh up and signs in |
+| tailscale serve: 443 -> api only, Funnel off | ok | {"proxies": ["http://127.0.0.1:8000"], "funnel": false} |
 
 Still for a person (the tech lead):
-- Tailscale signed in, link open
 - open http://127.0.0.1:8000 in the laptop browser, sign in as `employee` (password in
   `~/knowledge-assistant-logins.txt`), ask the VaR question (labelled general answer), sign out,
   sign in as `trading`, ask again (answer from trading-desk-limits.md); review the page
@@ -57,3 +56,5 @@ Still for a person (the tech lead):
 - then re-run `sudo -v && .venv/bin/python _tools/check_hosting.py`: the Tailscale row must say ok
 
 When these are done and the tech lead signs off, the first line becomes `pass`.
+
+Signed off by the tech lead (Teodora Andreea), 2026-12-08, after the phone sign-in over the tailnet. Not done, by the tech lead's choice: the Tailscale access rule (`./host.sh policy`) and two-factor sign-in.
