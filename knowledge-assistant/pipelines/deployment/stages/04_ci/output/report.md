@@ -1,7 +1,7 @@
 ---
 stage: deployment/04_ci
-status: checked
-check: "provisional: awaiting human review"
+status: signed
+check: pass
 date: 2026-12-07
 ---
 # 04_ci - report

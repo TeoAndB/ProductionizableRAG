@@ -1,4 +1,4 @@
-provisional: awaiting human review
+pass
 
 # 04_ci - check (2026-12-08 18:22 UTC)
 
@@ -39,3 +39,5 @@ Still for a person (the tech lead), on GitHub:
 - a throw-away PR with a deliberately failing test shows red and cannot be merged; close it
 
 When these are done and the tech lead signs off, the first line becomes `pass`.
+
+Signed off by the tech lead (Teodora Andreea), 2026-12-08: 4 green checks on PR #3 (run on `24f34aa`), ruleset `main protection` active on `main`.
