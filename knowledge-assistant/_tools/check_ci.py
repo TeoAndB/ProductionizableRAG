@@ -81,6 +81,16 @@ def check_workflow() -> None:
         ]
     )
     record("actionlint", ok, last(out))
+    # actions/checkout runs `git submodule foreach`: a submodule link with no .gitmodules entry fails each job
+    # before it starts (found on the first GitHub run, 2026-12-08). The clean copy below cannot see this.
+    ok, out = run(["git", "submodule", "status"], cwd=REPO)
+    links = run(["git", "ls-files", "-s"], cwd=REPO)[1]
+    gitlinks = [line.split("\t")[-1] for line in links.splitlines() if line.startswith("160000")]
+    record(
+        "the repository checks out on GitHub (submodules valid)",
+        ok,
+        last(out) if not ok else f"{len(gitlinks)} submodules",
+    )
 
     raw_text = WORKFLOW.read_text()
     wf: dict[Any, Any] = yaml.safe_load(raw_text)

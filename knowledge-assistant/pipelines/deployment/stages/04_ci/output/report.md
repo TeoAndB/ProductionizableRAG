@@ -59,3 +59,12 @@ with a failing test shows red and cannot be merged.
 ## For the next stage
 - The deployer asks GitHub whether workflow `ci.yml` passed on a commit of `main` (`event=push`). The workflow's
   file name and the job names are now part of the contract: renaming them breaks deploys and the ruleset.
+
+## After the first GitHub run (2026-12-08)
+The first run on PR #3 failed in all 4 jobs at `actions/checkout`: `.claude/skills/icm-architect` (a local clone of
+the icm-architect skill for Claude Code) had been recorded as a submodule without a `.gitmodules` entry in the
+repository's first commit (`02981fd`), so `git` on the runner could not resolve it. The local check missed it because
+it copies files instead of checking the repository out. Fix: the link is removed from git and the folder ignored
+(the local folder is untouched); `check_ci.py` now also runs `git submodule status` (23 checks). Proven: the old tree
+fails that check (exit 128), the fixed index passes.
+

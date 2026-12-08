@@ -1,12 +1,13 @@
 provisional: awaiting human review
 
-# 04_ci - check (2026-12-07 16:51 UTC)
+# 04_ci - check (2026-12-08 18:22 UTC)
 
 Command: `.venv/bin/python _tools/check_ci.py` (the workflow's rules, then its 4 jobs run locally).
 
 | Check | Result | Detail |
 |---|---|---|
 | actionlint | ok | clean |
+| the repository checks out on GitHub (submodules valid) | ok | 0 submodules |
 | triggers: pull_request and push to main only (+ manual) | ok | pull_request, push, workflow_dispatch |
 | no pull_request_target / workflow_run | ok |  |
 | token read-only: permissions contents: read, no job widens it | ok | workflow {'contents': 'read'}, jobs inherit |
@@ -17,15 +18,15 @@ Command: `.venv/bin/python _tools/check_ci.py` (the workflow's rules, then its 4
 | no secrets used | ok |  |
 | checkout never keeps the token | ok | 4 checkouts |
 | dependabot: github-actions and pip | ok | docker, github-actions, pip |
-| clean copy has no .env and no .venv | ok | /tmp/ka-ci-nnmotnnw |
+| clean copy has no .env and no .venv | ok | /tmp/ka-ci-x4csb0z2 |
 | lint: ruff is the poetry.lock version | ok | ruff 0.17.6 / lock 0.17.6 |
 | lint: ruff check + format --check | ok | All checks passed! / 68 files already formatted |
 | lint: shellcheck host.sh | ok | clean |
-| lint: links.py (signed core contracts skipped, as in CI) | ok | 51 files, 86 links and inputs checked, 0 broken |
-| test: offline pytest, coverage floor | ok | 141 passed, 7 deselected in 18.73s / TOTAL 1370 125 236 17 90% |
+| lint: links.py (signed core contracts skipped, as in CI) | ok | 52 files, 87 links and inputs checked, 0 broken |
+| test: offline pytest, coverage floor | ok | 141 passed, 7 deselected in 19.40s / TOTAL 1370 125 236 17 90% |
 | test: mypy | ok | Success: no issues found in 31 source files |
-| secrets: gitleaks, whole git history | ok | [90m4:51PM[0m [32mINF[0m [1mno leaks found[0m |
-| secrets: gitleaks, files about to be committed | ok | [90m4:51PM[0m [32mINF[0m [1mno leaks found[0m |
+| secrets: gitleaks, whole git history | ok | [90m6:22PM[0m [32mINF[0m [1mno leaks found[0m |
+| secrets: gitleaks, files about to be committed | ok | [90m6:22PM[0m [32mINF[0m [1mno leaks found[0m |
 | image: compose config (dev; gpu + hosted) with a dummy env | ok | clean / clean |
 | image: docker build of the api | ok | sha256:a58867eab5c17588a50175cc98eaeab98dd46ec8e119eab26077e119579d2d6a |
 

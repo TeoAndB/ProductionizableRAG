@@ -443,6 +443,7 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-08: First CI run on PR #3 failed at checkout: `.claude/skills/icm-architect` was a submodule link with no `.gitmodules` entry (since the first commit). Link removed from git and the folder ignored; `check_ci.py` now checks submodules.
 - 2026-12-08: Deployment stage 01_login signed off (section 15 added); `secure-hosting` pushed and a PR opened to `main`.
 - 2026-12-07: Secure hosting plan accepted and built while the tech lead was away: deployment stages 01-05 on `secure-hosting` (6 commits, not pushed; draft kept as tag `secure-hosting-draft`). All script checks pass (02 `pass`; 01, 03, 04, 05 `provisional: awaiting human review`); none signed yet. CI workflow (`.github/workflows/ci.yml`) and the pull-based deployer (`./host.sh deploy`) built; D29 and D30 still proposed. Summary: `knowledge-assistant/pipelines/deployment/RUN_SUMMARY.md`.
 - 2026-12-07: `secure-hosting` rebased onto `main` after PR #2 and `langfuse-dashboard` moved to `main`; D30 row restored on the hosting branch (move accepted, rest proposed).
