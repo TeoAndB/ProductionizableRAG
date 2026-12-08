@@ -82,6 +82,13 @@ ensure_tailscale() {
   sudo tailscale set --operator="$USER" >/dev/null 2>&1 || true
 }
 
+git_sha() {  # the commit the image is built from: /api/v1/health/live reports it as "release"
+  local sha
+  sha=$(git rev-parse --short HEAD 2>/dev/null) || { echo unknown; return; }
+  git diff --quiet HEAD -- . 2>/dev/null || sha="$sha-dirty"
+  echo "$sha"
+}
+
 link_url() {
   tailscale status --json 2>/dev/null | $PY -c 'import json,sys; print("https://" + json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))'
 }
@@ -99,14 +106,15 @@ cmd_up() {
   compose up -d --wait postgres >/dev/null
   ensure_reader_role
   say "Building the assistant image (quick when nothing changed)"
-  compose build -q api
+  GIT_SHA=$(git_sha) compose build -q api
   say "Starting the models and the assistant (first start can take a few minutes)"
   compose up -d >/dev/null
   wait_for "$API/api/v1/health/live" 300 || die "The assistant did not start: run ./host.sh status, then 'docker logs knowledge-assistant-api-1'."
   ensure_firewall
   ensure_tailscale
   say "Opening the private link (HTTPS inside your tailnet only, never public)"
-  if ! tailscale serve --bg --https=443 "$API" >/dev/null; then
+  echo "    If a link to turn on HTTPS for your tailnet appears below, open it; this step then continues by itself."
+  if ! tailscale serve --bg --https=443 "$API"; then
     die "tailscale serve failed. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates, then run ./host.sh up again."
   fi
   local url; url=$(link_url)
