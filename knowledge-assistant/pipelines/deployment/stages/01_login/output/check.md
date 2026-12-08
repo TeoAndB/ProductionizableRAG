@@ -1,4 +1,4 @@
-provisional: awaiting human review
+pass
 
 # 01_login - check (2026-12-07 16:26 UTC)
 
@@ -30,3 +30,5 @@ Still for a person (the tech lead):
   sign in as `trading`, ask again (answer from trading-desk-limits.md); review the page
 
 When these are done and the tech lead signs off, the first line becomes `pass`.
+
+Signed off by the tech lead (Teodora Andreea), 2026-12-08, after signing in as `employee` and `trading` on the laptop.

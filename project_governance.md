@@ -4,7 +4,7 @@ Living document. It is updated every time the technical lead gives a new instruc
 project governance is shown through agentic coding with ICM (Interpretable Context Methodology).
 
 - Owner: Technical Lead / AI-ML Engineer
-- Last updated: 2026-12-07
+- Last updated: 2026-12-08
 - Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md) · [Deployment options](plans/deployment_options.md) · [Secure hosting plan](plans/secure_hosting_icm_plan.md)
 
 ---
@@ -16,6 +16,8 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-08 | Push `secure-hosting` and open the PR to `main` (the agent pushes this time; not merged). | PR to `main`; CI (stage 04) runs on it; sign-offs from now on are separate `signoff(deployment/NN)` commits, so the pushed history is never rewritten |
+| 2026-12-08 | Sign off deployment stage 01_login (the tech lead signed in as `employee` and `trading` on the laptop). | Section 15 row; stage 01 `check.md` -> `pass` |
 | 2026-12-07 | Implement the secure hosting plan (`plans/secure_hosting_icm_plan.md`) while the tech lead is away for 3 hours, taking that absence into account. | Plan accepted as written and run as the deployment pipeline on `secure-hosting`: draft tagged `secure-hosting-draft`, branch reset to `main`, rebuilt one stage per commit (01-05). Person checks are `provisional: awaiting human review` (D13); stage commits say "awaiting sign-off" and no stage is recorded as signed until the tech lead approves it. D29 and D30 stay proposed until stages 03 and 05 are signed. Nothing pushed, no GitHub setting changed, the deploy timer not installed. Summary for the review: `knowledge-assistant/pipelines/deployment/RUN_SUMMARY.md` |
 | 2026-12-07 | After the core merge (PR #2): rebase the open plan branches onto `main` and restore the hosting branch's stashed governance edits, with D31 and D30's move marked accepted. | `langfuse-dashboard` moved to `main` (`0773b9d`, it had no commits); `secure-hosting` rebased onto `main` (draft commit now `038ee12`; the login now sets `request.state.user_name`, which tracing reads); D30 row restored as partly accepted; D31 already accepted on `main`; stash dropped |
 | 2026-12-07 | Push `core-ai-service-tracing-and-evals`, open the PR and merge it to `main`. | PR to `main` (merge commit, branch rule); core-ai-service plan complete on `main` |
@@ -441,6 +443,7 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-08: Deployment stage 01_login signed off (section 15 added); `secure-hosting` pushed and a PR opened to `main`.
 - 2026-12-07: Secure hosting plan accepted and built while the tech lead was away: deployment stages 01-05 on `secure-hosting` (6 commits, not pushed; draft kept as tag `secure-hosting-draft`). All script checks pass (02 `pass`; 01, 03, 04, 05 `provisional: awaiting human review`); none signed yet. CI workflow (`.github/workflows/ci.yml`) and the pull-based deployer (`./host.sh deploy`) built; D29 and D30 still proposed. Summary: `knowledge-assistant/pipelines/deployment/RUN_SUMMARY.md`.
 - 2026-12-07: `secure-hosting` rebased onto `main` after PR #2 and `langfuse-dashboard` moved to `main`; D30 row restored on the hosting branch (move accepted, rest proposed).
 - 2026-12-07: Core-ai-service stage 08 (evals, milestone M3) signed off; section 13 row and stage decisions added; the core-ai-service plan is complete (stages 01-08).
@@ -479,3 +482,16 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
   `knowledge-assistant/REVIEW.md`). Loaded 6 documents / 20 chunks into pgvector; 20-item golden set.
   Decisions D12-D17 added. Details: `knowledge-assistant/RUN_SUMMARY.md`.
 - 2026-12-05: Document created from the initial instruction set. Both ICM plans written (not implemented).
+
+---
+
+## 15. Implementation record: deployment (one row per signed stage)
+
+Branch `secure-hosting` (from `main` after PR #2), rebuilt from the draft (tag `secure-hosting-draft`) one stage per
+commit while the tech lead was away on 2026-12-07 (`knowledge-assistant/pipelines/deployment/RUN_SUMMARY.md`). The
+stage commits say "awaiting sign-off"; each sign-off is its own `signoff(deployment/NN)` commit, so the pushed
+history is not rewritten. Details per stage: `knowledge-assistant/pipelines/deployment/stages/NN_*/output/report.md`.
+
+| Stage | Verdict | Signed | Commit | What it delivered |
+|---|---|---|---|---|
+| 01_login | pass: 17/17 script checks, attempt 1 + the tech lead's sign-in on the laptop | Teodora Andreea, 2026-12-08 | `d325f8a` | Hosted mode (`APP_ENV=hosted`): scrypt password hashes; HMAC-signed session cookie (HttpOnly, Secure, SameSite=Strict, 12 h) carrying a password fingerprint, so a new password ends old sessions; lockout after 5 failures for 15 min; a guard on every route (only `/login`, 3 assets and liveness public), Swagger 404, cross-site POST 403 (`Origin` may match `Host` or `X-Forwarded-Host`), strict CSP; `/login`, `/logout`, `/api/v1/me`; a phone-first chat page with answers as text only. Live: no session -> 303/401 everywhere; `/topics` 2/4/3/6/6 per account with `X-User-Groups` ignored; VaR question: `trading` "EUR 2.4 million [1]" cited, `employee` the labelled general answer; lockout `[401x5, 429]`; tampered cookie 401. 27 new tests. Check: `_tools/check_hosting.py --stage login`. |
