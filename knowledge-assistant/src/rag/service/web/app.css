@@ -40,3 +40,4 @@ body.login { align-items: center; justify-content: center; padding: 16px; }
 .card label { display: block; margin: 12px 0 4px; font-size: .9rem; }
 .card input { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 .card button { width: 100%; margin-top: 18px; }
+.card .version { margin: 16px 0 0; font-size: .75rem; color: var(--muted); text-align: center; }

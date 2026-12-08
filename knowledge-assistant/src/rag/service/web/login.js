@@ -27,3 +27,11 @@ form.addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+
+// The running release (the git commit the deployer built), so each automatic deploy is visible here.
+fetch("/api/v1/health/live")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((live) => {
+    if (live && live.release) document.getElementById("version").textContent = `Version ${live.release}`;
+  })
+  .catch(() => {});
