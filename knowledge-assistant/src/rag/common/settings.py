@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     trace_salt: SecretStr = SecretStr("")  # HMAC key for user ids in traces (never the login name itself)
     trace_restricted_content: bool = False  # true only for debugging with synthetic data: turns masking off
     git_sha: str = "unknown"  # the release on every trace; a Docker build argument
+    # Hosted mode (deployment stage 01, D29): APP_ENV=hosted turns on the login. Values written by ./host.sh.
+    session_secret: str = ""  # >= 32 characters; signs the session cookie
+    hosted_users: str = ""  # JSON: {"username": {"groups": [...], "hash": "scrypt:..."}}; hashes only
+    session_hours: float = 12.0
+    login_max_failures: int = 5
+    login_lockout_minutes: float = 15.0
 
     @property
     def database_url(self) -> str:

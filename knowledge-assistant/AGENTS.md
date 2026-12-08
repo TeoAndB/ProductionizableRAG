@@ -4,7 +4,7 @@ ICM workspace for the Case C internal RAG assistant: local documents go in, a Po
 knowledge base (and later a Core AI Service answering cited questions) comes out. Local only, no Azure, no API keys.
 
 Form: Umbrella (one entry, one shared factory, pipelines under `pipelines/`). Ingestion is complete;
-core-ai-service is complete (01-08 signed, milestone M3); deployment is planned.
+core-ai-service is complete (01-08 signed, milestone M3); deployment (hosting and CI/CD) is being built.
 
 ## Where things live
 
@@ -13,6 +13,7 @@ core-ai-service is complete (01-08 signed, milestone M3); deployment is planned.
 | [CONTEXT.md](CONTEXT.md) | the pipelines, their order, the shared factory |
 | [pipelines/ingestion/](pipelines/ingestion/CONTEXT.md) | run this first: infra, schema, inventory, chunks, load, golden set (complete) |
 | [pipelines/core-ai-service/](pipelines/core-ai-service/CONTEXT.md) | the `/ask` service: scaffold, models, retrieval, graph, API, tracing, CI, evals |
+| [pipelines/deployment/](pipelines/deployment/CONTEXT.md) | hosting and CI/CD: login, hardening, Tailscale link, GitHub Actions, the laptop deployer |
 | `_shared/` | factory: stack, schema, models, access model, chunking, standards, Azure mapping |
 | `_templates/` | blank starters (stage report) |
 | `_tools/` | `links.py` and the stage check scripts |
@@ -26,7 +27,7 @@ core-ai-service is complete (01-08 signed, milestone M3); deployment is planned.
 
 | If | Go to | Then stop at |
 |---|---|---|
-| continuing the build | the next plan (deployment, `../plans/secure_hosting_icm_plan.md`): first stage without a signed pass | the stage's check |
+| continuing the build | [deployment](pipelines/deployment/CONTEXT.md) (plan `../plans/secure_hosting_icm_plan.md`): first stage without a signed pass | the stage's check |
 | a stage's script check passes | show the result to the tech lead and **wait for sign-off** | the sign-off |
 | the tech lead signs a stage off | record it in [../project_governance.md](../project_governance.md), commit, then next stage | the commit |
 | a `check.md` says `fail` or `BLOCKED.md` exists | that stage; fix, re-run the check | the stage's check |

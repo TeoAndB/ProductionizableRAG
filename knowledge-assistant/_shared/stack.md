@@ -34,6 +34,11 @@ CLI entry point: `ingest = "rag.ingestion.cli:app"`.
 | `litellm` | `ghcr.io/berriai/litellm:main-stable` | 4000 | 1.5 GB (idles at ~965 MB) | - |
 | `api` | `knowledge-assistant-api:local`, built from `Dockerfile` (core-ai-service stage 01; 211 MiB) | 8000 | 512 MB (idles at ~80 MB) | - |
 
+Hosted mode (`./host.sh`, deployment stages 01-02) adds `infra/compose.hosted.yml`: the `api` runs with
+`APP_ENV=hosted`, the `rag_reader` database account, a read-only filesystem, a 16 MB `noexec` `/tmp`, no Linux
+capabilities, `no-new-privileges` and at most 128 processes; every service gets `no-new-privileges`. Every host
+port stays on `127.0.0.1`; the phone reaches only the `api`, through `tailscale serve` (stage 03).
+
 The exact image digests used in a run are recorded in `pipelines/ingestion/stages/01_infra/output/report.md`.
 GPU reservation lives in a separate override, `infra/compose.gpu.yml`, used only when the NVIDIA
 Container Toolkit works (see `models.md`, Host profile).

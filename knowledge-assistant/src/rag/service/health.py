@@ -38,6 +38,7 @@ class HealthResponse(BaseModel):
 
 class LiveResponse(BaseModel):
     status: Literal["ok"] = "ok"
+    release: str = "unknown"  # the git commit the image was built from (GIT_SHA); the deployer reads it
 
 
 def database_check(engine: Engine, timeout_s: float) -> CheckFn:
@@ -79,8 +80,8 @@ def run_check(fn: CheckFn) -> CheckResult:
 
 
 @router.get("/live", response_model=LiveResponse, summary="Liveness: the process is up")
-def live() -> LiveResponse:
-    return LiveResponse()
+def live(request: Request) -> LiveResponse:
+    return LiveResponse(release=request.app.state.settings.git_sha)
 
 
 @router.get(

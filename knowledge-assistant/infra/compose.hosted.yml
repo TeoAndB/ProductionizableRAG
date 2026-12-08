@@ -1,0 +1,32 @@
+# Hosted mode for the phone (deployment pipeline, D29). Used only by ./host.sh and the checks, on top of
+# compose.yml (+ gpu):
+#   docker compose -f infra/compose.yml [-f infra/compose.gpu.yml] -f infra/compose.hosted.yml --env-file .env up -d
+# Every port stays on 127.0.0.1; `tailscale serve` is the only way in from the phone, and only to the api.
+services:
+  api:
+    environment:
+      # Stage 01 (login): a login on every route; no Swagger; groups come from the account, never a header.
+      APP_ENV: hosted
+      SESSION_SECRET: ${SESSION_SECRET:?run ./host.sh up}
+      HOSTED_USERS: ${HOSTED_USERS:?run ./host.sh users}
+      # Stage 02 (hardening): the read-only database account (infra/db/hosted_reader.sql)
+      POSTGRES_USER: rag_reader
+      POSTGRES_PASSWORD: ${RAG_READER_PASSWORD:?run ./host.sh up}
+    read_only: true                       # the container cannot change its own files
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]                       # no Linux capabilities at all (it runs as uid 10001 anyway)
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          pids: 128                       # no fork bombs
+  # No host folders and no Docker socket are mounted anywhere. Every service gets no-new-privileges.
+  postgres:
+    security_opt: ["no-new-privileges:true"]
+  litellm:
+    security_opt: ["no-new-privileges:true"]
+  ollama:
+    security_opt: ["no-new-privileges:true"]
+  ollama-init:
+    security_opt: ["no-new-privileges:true"]

@@ -28,7 +28,10 @@ filtered in SQL with the caller's groups **before** anything reaches the LLM (D1
 | Environment | Source | Name |
 |---|---|---|
 | local dev | HTTP header | `X-User-Groups: trading-desk,compliance` (comma-separated) |
+| hosted on the laptop (D29) | the logged-in account | five accounts in `.env` `HOSTED_USERS` (scrypt hashes): `employee`, `trading`, `investment`, `compliance` (all-employees + that group), `admin` (all four); the header is ignored |
 | production | Entra ID token | `groups` claim, mapped to these names by the infrastructure engineer |
+
+The groups are read in exactly one place, `get_caller_groups()` in `src/rag/service/auth.py`. Outside `APP_ENV=dev` the header is ignored and a request without a session gets 401. Hosted mode (deployment stage `01_login`): `POST /login` sets an HMAC-signed `ka_session` cookie (HttpOnly, Secure, SameSite=Strict, 12 h) that names the account; changing a password ends that account's sessions; 5 failed logins lock a username for 15 minutes. Accounts and passwords: `./host.sh users [--reset NAME]` (stage 03).
 
 ## What leaves the laptop (tracing, D31)
 

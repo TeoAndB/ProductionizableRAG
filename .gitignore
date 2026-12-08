@@ -1,1 +1,6 @@
 production-agentic-rag-course/
+
+# The icm-architect skill installed for Claude Code: its own git clone (github.com/TeoAndB/icm-architect), not part of
+# this repository. It was recorded as a submodule without a .gitmodules entry, which breaks `git checkout` on GitHub
+# Actions (deployment stage 04, 2026-12-08).
+.claude/skills/icm-architect/

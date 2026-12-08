@@ -66,3 +66,14 @@ Unique constraints also create indexes: `documents_sha256_key`, `chunks_document
 
 Every read of `chunks` filters with `WHERE access_groups && :user_groups` (array overlap) **before**
 ranking reaches the LLM. See `access-model.md`.
+
+## Database roles
+
+| Role | Used by | Rights |
+|---|---|---|
+| `POSTGRES_USER` from `.env` (owner) | ingestion CLI, schema migrations, the dev-mode `api` | everything |
+| `rag_reader` | the `api` container in hosted mode (deployment stage `02_hardening`, D29) | `CONNECT`, `USAGE` on `public`, `SELECT` on `documents` and `chunks` only; `default_transaction_read_only = on`; no superuser, createrole, createdb, replication or bypassrls |
+
+`infra/db/hosted_reader.sql` creates or updates `rag_reader` (idempotent). `_tools/hosting.py apply-reader` runs it
+as the owner with the password from `.env` `RAG_READER_PASSWORD`, sent on stdin (`./host.sh up` and the deployer
+call it). A new table the API must read needs a `GRANT SELECT` there.

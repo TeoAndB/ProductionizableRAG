@@ -28,7 +28,7 @@ def test_live_needs_no_dependencies() -> None:
     with client({"database": boom}) as c:
         r = c.get("/api/v1/health/live")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json() == {"status": "ok", "release": "unknown"}  # the image's GIT_SHA (deployment 05)
 
 
 def test_health_ok_when_all_checks_pass() -> None:

@@ -1,0 +1,110 @@
+# CI for the Knowledge Assistant (deployment stage 04_ci, D30).
+# Every pull request to main and every push to main: lint, offline tests, secret scan, image build.
+# Safety rules, checked by knowledge-assistant/_tools/check_ci.py:
+# - GitHub-hosted runners only (never self-hosted: the repository is public, and a fork's PR could run code there)
+# - read-only token, no secrets, no pull_request_target
+# - every action pinned to a full commit SHA, every container image to a digest
+# The laptop deployer (stage 05_cd) deploys a commit on main only when this workflow passed for it.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: knowledge-assistant
+
+env:
+  PYTHON_VERSION: "3.12"
+  POETRY_VERSION: "2.5.2"
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: ruff (the version in poetry.lock)
+        run: |
+          ruff_version=$(python -I _tools/locked_version.py ruff)
+          python -m pip install --quiet "ruff==${ruff_version}"
+          ruff check src tests _tools
+          ruff format --check src tests _tools
+      - name: shellcheck
+        run: shellcheck host.sh
+      - name: workspace links
+        # The signed core-ai-service contracts name a local reference clone that is gitignored
+        # (../production-agentic-rag-course), so they are skipped here; every other contract is checked.
+        run: python -I _tools/links.py --skip core-ai-service
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Poetry, from the lock file
+        run: |
+          python -m pip install --quiet "poetry==${POETRY_VERSION}"
+          poetry install --no-interaction
+      - name: pytest (offline suite, coverage floor)
+        # Tests marked `integration` need the live stack and are deselected by pyproject.toml.
+        run: poetry run pytest -q --cov --no-header -p no:cacheprovider
+      - name: mypy
+        run: poetry run mypy
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the whole history: a secret removed in a later commit is still leaked
+      - name: gitleaks (whole history)
+        working-directory: .
+        run: >
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact --exit-code 1
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: compose files are valid (dev, gpu, hosted) with a dummy env file
+        run: |
+          python3 -I _tools/dummy_env.py > "$RUNNER_TEMP/ci.env"
+          docker compose -f infra/compose.yml --env-file "$RUNNER_TEMP/ci.env" config -q
+          docker compose -f infra/compose.yml -f infra/compose.gpu.yml -f infra/compose.hosted.yml \
+            --env-file "$RUNNER_TEMP/ci.env" config -q
+      - name: build the api image (not pushed anywhere)
+        run: docker build --build-arg "GIT_SHA=${GITHUB_SHA::7}" -t knowledge-assistant-api:ci .

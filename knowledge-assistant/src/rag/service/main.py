@@ -17,6 +17,8 @@ from rag.service.ask import router as ask_router
 from rag.service.health import CheckFn, database_check, litellm_check
 from rag.service.health import router as health_router
 from rag.service.tracing import Tracing
+from rag.service.web import hosted_guard, setup_hosted
+from rag.service.web import router as web_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -40,6 +42,8 @@ def create_app(
         app.state.tracing = Tracing.disabled() if ask_fn else Tracing.from_settings(app.state.settings)
         app.state.ask_fn = ask_fn or _default_ask_fn(app.state.settings, app.state.tracing)
         app.state.topics_fn = topics_fn or retrieval.visible_titles
+        if app.state.settings.app_env == "hosted":
+            setup_hosted(app, app.state.settings)
         if health_checks is not None:
             app.state.health_checks = health_checks
             yield
@@ -72,6 +76,8 @@ def create_app(
     )
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(ask_router, prefix=API_PREFIX)
+    app.include_router(web_router)
+    app.middleware("http")(hosted_guard)
     return app
 
 

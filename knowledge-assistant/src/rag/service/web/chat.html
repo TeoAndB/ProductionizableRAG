@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Assistant</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <h1>Knowledge Assistant</h1>
+    <div class="who"><span id="user"></span> <button id="logout" class="link">Sign out</button></div>
+  </header>
+  <details id="topics-box">
+    <summary>Documents you can ask about</summary>
+    <ul id="topics"></ul>
+  </details>
+  <main id="messages" aria-live="polite"></main>
+  <form id="ask-form">
+    <textarea id="question" rows="2" maxlength="1000" placeholder="Ask a question" required></textarea>
+    <button type="submit">Ask</button>
+  </form>
+  <script src="/static/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Dependency updates as pull requests (deployment stage 04_ci, D30). Each one goes through CI like any other PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip # reads knowledge-assistant/pyproject.toml and poetry.lock
+    directory: /knowledge-assistant
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /knowledge-assistant
+    schedule:
+      interval: weekly
