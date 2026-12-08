@@ -1,6 +1,6 @@
 ---
 stage: deployment/02_hardening
-status: checked
+status: signed
 check: pass
 date: 2026-12-07
 ---

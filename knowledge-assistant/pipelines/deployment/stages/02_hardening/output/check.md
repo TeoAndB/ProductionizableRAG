@@ -17,3 +17,5 @@ Command: `.venv/bin/python _tools/check_hosting.py --stage hardening` (stages: h
 | every published port on 127.0.0.1 only | ok | 127.0.0.1:8000->8000/tcp; 127.0.0.1:4000->4000/tcp; 127.0.0.1:5432->5432/tcp; 127.0.0.1:11434->11434/tcp |
 | no-new-privileges on every running service | ok | all |
 | the api still answers as rag_reader (/topics for admin = 6) | ok | 6 |
+
+Signed off by the tech lead (Teodora Andreea), 2026-12-08.
