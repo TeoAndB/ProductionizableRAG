@@ -16,6 +16,7 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-09 | The README on `main` should be the project's own (GitHub still showed the icm-architect one at the root). | The project README moved from `knowledge-assistant/README.md` to the repository root, with links rewritten and a repository layout section; the icm-architect README kept as `ICM_ARCHITECT.md` |
 | 2026-12-09 | Compare the solution with the RAG lecture (YSDA NLP course, week 9) and write a README for `knowledge-assistant/` covering ingestion, core-ai-service (Pydantic validation, LangGraph, LLM routing, Langfuse tracing, AI evals) and deployment with Tailscale setup; the comparison itself stays out. | `knowledge-assistant/README.md` (new), with a roadmap of retrieval and answer-quality improvements taken from the comparison (proposals, no decision yet) |
 | 2026-12-08 | Approve observability stage 03 (the dashboard) and commit it. | Section 16 row; stage commit `stage(observability/03)` on `langfuse-dashboard`; the plan is complete on its branch |
 | 2026-12-08 | Start implementing the Langfuse dashboard plan (`plans/langfuse_dashboard_icm_plan.md`). | Branch `langfuse-dashboard` fast-forwarded to `main` (`4ba6477`); new pipeline `observability` (01-02 were built in core 06 per D31, so only `03_dashboard`): answer-outcome events and levels in `tracing.py`, spec `_shared/dashboard.md`, builder `_tools/dashboard.py` (Langfuse dashboards API), check `_tools/check_dashboard.py` (a temporary container beside the hosted one). Awaiting sign-off |
@@ -448,6 +449,7 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-09: The project README is now the root `README.md` (GitHub's front page); the icm-architect README is `ICM_ARCHITECT.md`.
 - 2026-12-09: `knowledge-assistant/README.md` added: what each pipeline does, how to set up hosting over Tailscale, and an answer-quality roadmap (reranker, contextual retrieval, indexed questions per chunk, structure-aware chunking, stronger evals).
 - 2026-12-08: Observability stage 03_dashboard signed off (section 16 added); committed on `langfuse-dashboard`. The Langfuse dashboard plan is finished on its branch; next: PR to `main`.
 - 2026-12-08: Observability stage 03_dashboard built on `langfuse-dashboard`: the dashboard "Assistant operations" (12 widgets) created in Langfuse Cloud EU through its dashboards API; each trace now ends with an `answer.<outcome>` event (503s and failed citation checks get ERROR/WARNING levels, busy rejections are traced). Awaiting the tech lead's sign-off.
