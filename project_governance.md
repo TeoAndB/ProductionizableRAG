@@ -4,7 +4,7 @@ Living document. It is updated every time the technical lead gives a new instruc
 project governance is shown through agentic coding with ICM (Interpretable Context Methodology).
 
 - Owner: Technical Lead / AI-ML Engineer
-- Last updated: 2026-12-08
+- Last updated: 2026-12-09
 - Plans: [Core AI Service plan](plans/core_ai_service_icm_plan.md) · [Knowledge ingestion plan](plans/knowledge_ingestion_icm_plan.md) · [Deployment options](plans/deployment_options.md) · [Secure hosting plan](plans/secure_hosting_icm_plan.md) · [Langfuse dashboard plan](plans/langfuse_dashboard_icm_plan.md)
 
 ---
@@ -16,6 +16,7 @@ scope line (section 3) or a stage contract in one of the plans.
 
 | Date | Instruction | Where it landed |
 |---|---|---|
+| 2026-12-09 | Compare the solution with the RAG lecture (YSDA NLP course, week 9) and write a README for `knowledge-assistant/` covering ingestion, core-ai-service (Pydantic validation, LangGraph, LLM routing, Langfuse tracing, AI evals) and deployment with Tailscale setup; the comparison itself stays out. | `knowledge-assistant/README.md` (new), with a roadmap of retrieval and answer-quality improvements taken from the comparison (proposals, no decision yet) |
 | 2026-12-08 | Approve observability stage 03 (the dashboard) and commit it. | Section 16 row; stage commit `stage(observability/03)` on `langfuse-dashboard`; the plan is complete on its branch |
 | 2026-12-08 | Start implementing the Langfuse dashboard plan (`plans/langfuse_dashboard_icm_plan.md`). | Branch `langfuse-dashboard` fast-forwarded to `main` (`4ba6477`); new pipeline `observability` (01-02 were built in core 06 per D31, so only `03_dashboard`): answer-outcome events and levels in `tracing.py`, spec `_shared/dashboard.md`, builder `_tools/dashboard.py` (Langfuse dashboards API), check `_tools/check_dashboard.py` (a temporary container beside the hosted one). Awaiting sign-off |
 | 2026-12-08 | Approve deployment stages 03 and 04; create the `main` ruleset (or leave it); "enough CI/CD for now". No two-factor sign-in on Tailscale for now. | Section 15 rows; D29 accepted (with the two open items), D30's CI part accepted; ruleset `main protection` created (id 29044353); stage 05 waits |
@@ -447,6 +448,7 @@ Stage-level decisions, stage 08 (approved with the stage): the golden thresholds
 
 ## 14. Changelog
 
+- 2026-12-09: `knowledge-assistant/README.md` added: what each pipeline does, how to set up hosting over Tailscale, and an answer-quality roadmap (reranker, contextual retrieval, indexed questions per chunk, structure-aware chunking, stronger evals).
 - 2026-12-08: Observability stage 03_dashboard signed off (section 16 added); committed on `langfuse-dashboard`. The Langfuse dashboard plan is finished on its branch; next: PR to `main`.
 - 2026-12-08: Observability stage 03_dashboard built on `langfuse-dashboard`: the dashboard "Assistant operations" (12 widgets) created in Langfuse Cloud EU through its dashboards API; each trace now ends with an `answer.<outcome>` event (503s and failed citation checks get ERROR/WARNING levels, busy rejections are traced). Awaiting the tech lead's sign-off.
 - 2026-12-08: Deployment stages 03 and 04 signed off (section 15); D29 accepted, D30's CI part accepted; ruleset `main protection` active on `main`. Stage 05 (the deployer) waits.
